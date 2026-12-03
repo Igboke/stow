@@ -2,7 +2,7 @@
 
 A local-first web UI for the YouTube Playlist CLI downloader.
 
-**Status:** Milestone 4 complete — the Intake Desk UI, video and playlist flows, live queue, and library work end to end. See [`docs/06-roadmap.md`](docs/06-roadmap.md).
+**Status:** Milestone 5 complete — the Intake Desk UI, playlist contact sheet, live queue, library, copy path, disk warnings, and browser tests work end to end. See [`docs/06-roadmap.md`](docs/06-roadmap.md).
 
 ## What it will be
 
@@ -56,4 +56,4 @@ make ui-install   # once: downloads Chromium
 make ui
 ```
 
-Next: playlist, queue, and library polish (Milestone 5).
+Next: Docker packaging and one-click helpers (Milestone 6).

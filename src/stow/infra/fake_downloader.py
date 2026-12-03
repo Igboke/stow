@@ -27,6 +27,8 @@ from stow.domain.models import (
 from stow.ports.downloader import CancelCheck, ProgressCallback
 
 DEFAULT_VIDEO_ID = "dQw4w9WgXcQ"
+LARGE_PLAYLIST_MARKER = "list=PLlarge"
+LARGE_PLAYLIST_SIZE = 75
 
 
 def _fake_formats() -> tuple[FormatInfo, ...]:
@@ -95,7 +97,12 @@ def _fake_video(url: str) -> VideoInfo:
 
 
 def _fake_playlist(url: str) -> PlaylistInfo:
-    durations = (724, 90, 120, 75, 45)
+    large = LARGE_PLAYLIST_MARKER in url
+    count = LARGE_PLAYLIST_SIZE if large else 5
+    if large:
+        durations = tuple(60 + (index * 17) % 240 for index in range(1, count + 1))
+    else:
+        durations = (724, 90, 120, 75, 45)
     entries = tuple(
         PlaylistEntry(
             index=index,
@@ -108,8 +115,8 @@ def _fake_playlist(url: str) -> PlaylistInfo:
         for index, duration in enumerate(durations, start=1)
     )
     return PlaylistInfo(
-        id="PLfake0000000000000000000000000001",
-        title="A sample playlist",
+        id="PLlarge000000000000000000000000001" if large else "PLfake0000000000000000000000000001",
+        title="A large playlist" if large else "A sample playlist",
         channel="Sample channel",
         count=len(entries),
         duration=sum(durations),

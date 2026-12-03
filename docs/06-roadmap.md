@@ -122,6 +122,8 @@ Effort is relative: **S** = a focused session, **M** = a day or two, **L** = sev
 
 ## M5 — Playlist, queue, library
 
+**Status:** done.
+
 **Effort:** L
 
 **Deliverables**

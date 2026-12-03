@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import pytest
 from playwright.sync_api import Page, expect
 
@@ -7,6 +9,7 @@ pytestmark = pytest.mark.ui
 
 VIDEO_URL = "https://youtu.be/dQw4w9WgXcQ"
 PLAYLIST_URL = "https://www.youtube.com/playlist?list=PLabcdefghijklmnopqrstuvwxyz012345"
+LARGE_PLAYLIST_URL = "https://www.youtube.com/playlist?list=PLlarge000000000000000000000000001"
 AMBIGUOUS_URL = (
     "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLabcdefghijklmnopqrstuvwxyz012345"
 )
@@ -133,6 +136,12 @@ def test_download_appears_in_library_and_can_be_removed(checked_page: Page, stow
     download = server.downloads / "A sample video [dQw4w9WgXcQ].mp4"
     assert download.is_file()
 
+    checked_page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    checked_page.locator(".library-copy").click()
+    expect(checked_page.get_by_text("Path copied")).to_be_visible()
+    copied = checked_page.evaluate("navigator.clipboard.readText()")
+    assert copied == str(download)
+
     checked_page.locator(".library-remove").click()
     expect(
         checked_page.get_by_text("Remove file? This deletes it from this computer.")
@@ -172,6 +181,103 @@ def test_cancel_playlist_download(checked_page: Page, stow_server) -> None:
     ).to_be_visible()
 
 
+def test_playlist_subset_downloads_only_selected_items(checked_page: Page, stow_server) -> None:
+    server = stow_server(0.05)
+    checked_page.goto(server.base_url, wait_until="networkidle")
+    checked_page.locator("#url").fill(PLAYLIST_URL)
+    checked_page.locator("#fetch-button").click()
+    expect(checked_page.locator(".contact-cell")).to_have_count(5)
+
+    checked_page.locator(".contact-cell").nth(0).click()
+    checked_page.locator(".contact-cell").nth(2).click()
+    expect(checked_page.locator(".download-button")).to_have_text("Download 2 videos")
+    checked_page.locator(".download-button").click()
+
+    expect(checked_page.locator(".library-row")).to_have_count(2, timeout=10_000)
+    files = sorted(path.name for path in (server.downloads / "A sample playlist").iterdir())
+    assert files == [
+        "01 - Sample video 1 [sample00001].mp4",
+        "02 - Sample video 3 [sample00003].mp4",
+    ]
+
+
+def test_whole_playlist_shows_per_item_queue_progress(checked_page: Page, stow_server) -> None:
+    server = stow_server(0.3)
+    checked_page.goto(server.base_url, wait_until="networkidle")
+    checked_page.locator("#url").fill(PLAYLIST_URL)
+    checked_page.locator("#fetch-button").click()
+    checked_page.get_by_role("button", name="Select all").click()
+    expect(checked_page.locator(".download-button")).to_have_text("Download 5 videos")
+    checked_page.locator(".download-button").click()
+
+    expect(checked_page.locator(".queue-sub")).to_contain_text("of 5", timeout=10_000)
+    expect(checked_page.locator(".queue-sub")).to_contain_text("Downloading")
+    expect(checked_page.locator(".queue-meta")).to_contain_text("%")
+    expect(checked_page.locator(".library-row")).to_have_count(5, timeout=20_000)
+    assert len(list((server.downloads / "A sample playlist").iterdir())) == 5
+
+
+def test_large_playlist_show_all(checked_page: Page, stow_server) -> None:
+    server = stow_server(0.02)
+    checked_page.goto(server.base_url, wait_until="networkidle")
+    checked_page.locator("#url").fill(LARGE_PLAYLIST_URL)
+    checked_page.locator("#fetch-button").click()
+
+    expect(checked_page.locator(".playlist-card")).to_be_visible()
+    expect(checked_page.locator(".contact-cell")).to_have_count(60)
+    show_all = checked_page.locator(".show-all")
+    expect(show_all).to_have_text("Show all 75 videos")
+    show_all.click()
+    expect(checked_page.locator(".contact-cell")).to_have_count(75)
+    expect(show_all).to_have_text("Show fewer")
+    show_all.click()
+    expect(checked_page.locator(".contact-cell")).to_have_count(60)
+
+
+def test_queue_supports_multiple_jobs(checked_page: Page, stow_server) -> None:
+    server = stow_server(2.0)
+    for title, video_id in (("First video", "aaaaaaaaaaa"), ("Second video", "bbbbbbbbbbb")):
+        response = checked_page.request.post(
+            f"{server.base_url}/api/jobs",
+            data={
+                "url": f"https://youtu.be/{video_id}",
+                "kind": "video",
+                "quality": "best",
+                "title": title,
+            },
+        )
+        assert response.ok
+
+    checked_page.goto(server.base_url, wait_until="networkidle")
+    expect(checked_page.locator(".queue-row")).to_have_count(2)
+    expect(checked_page.locator(".queue-stamp").filter(has_text="Downloading")).to_have_count(1)
+    expect(checked_page.locator(".queue-stamp").filter(has_text="Queued")).to_have_count(1)
+
+
+def test_failed_job_can_be_removed_from_queue(checked_page: Page, stow_server) -> None:
+    server = stow_server(0.02)
+    response = checked_page.request.post(
+        f"{server.base_url}/api/jobs",
+        data={
+            "url": "https://youtu.be/fail",
+            "kind": "video",
+            "quality": "best",
+            "title": "Broken download",
+        },
+    )
+    assert response.ok
+
+    checked_page.goto(server.base_url, wait_until="networkidle")
+    expect(checked_page.locator(".queue-stamp")).to_have_text("Failed", timeout=10_000)
+
+    checked_page.get_by_role("button", name="Retry").click()
+    expect(checked_page.get_by_text("Retry queued.")).to_be_visible()
+    expect(checked_page.locator(".queue-stamp")).to_have_text("Failed", timeout=10_000)
+
+    checked_page.get_by_role("button", name="Remove").click()
+    expect(checked_page.locator(".queue-row")).to_have_count(0)
+
+
 def test_invalid_url_shows_inline_error(checked_page: Page, stow_server) -> None:
     server = stow_server(0.02)
     checked_page.goto(server.base_url, wait_until="networkidle")
@@ -198,6 +304,38 @@ def test_token_gate(checked_page: Page, stow_server) -> None:
     checked_page.get_by_role("button", name="Unlock Stow").click()
     expect(checked_page.locator("#token-gate")).to_be_hidden()
     expect(checked_page.locator("h1")).to_be_visible()
+
+
+def test_low_disk_warning(checked_page: Page, stow_server) -> None:
+    server = stow_server(0.02)
+
+    def settings_route(route) -> None:
+        response = route.fetch()
+        data = response.json()
+        data["disk"] = {"free_bytes": 500 * 1024 * 1024, "total_bytes": 10**12}
+        route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps(data),
+        )
+
+    def library_route(route) -> None:
+        response = route.fetch()
+        data = response.json()
+        data["free_space"] = 500 * 1024 * 1024
+        route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps(data),
+        )
+
+    checked_page.route("**/api/settings", settings_route)
+    checked_page.route("**/api/library", library_route)
+    checked_page.goto(server.base_url, wait_until="networkidle")
+
+    expect(checked_page.locator("#disk-warning")).to_be_visible()
+    expect(checked_page.locator("#disk-warning")).to_contain_text("500 MB free")
+    expect(checked_page.locator("#disk-free")).to_contain_text("500 MB free")
 
 
 def test_theme_toggle_persists(checked_page: Page, stow_server) -> None:
