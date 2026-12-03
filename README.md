@@ -2,7 +2,7 @@
 
 A local-first web UI for the YouTube Playlist CLI downloader.
 
-**Status:** Milestone 5 complete — the Intake Desk UI, playlist contact sheet, live queue, library, copy path, disk warnings, and browser tests work end to end. See [`docs/06-roadmap.md`](docs/06-roadmap.md).
+**Status:** Milestone 7 implementation complete — Docker, the standalone desktop entrypoint, bundled ffmpeg, PyInstaller packaging, and the release workflow are in place. Linux was smoke-tested locally; Windows/macOS builds run in CI. See [`docs/06-roadmap.md`](docs/06-roadmap.md).
 
 ## What it will be
 
@@ -34,7 +34,70 @@ A local-first web UI for the YouTube Playlist CLI downloader.
 | [API](docs/08-api.md) | Endpoints, schemas, errors |
 | [UI flows](docs/09-ui-flows.md) | Screens, states, copy, interactions |
 
-## Run it
+## Run with Docker
+
+Docker is the recommended path for a normal install.
+
+```bash
+cp .env.example .env        # optional; edit the port or UID/GID
+docker compose up -d --build
+```
+
+Open `http://127.0.0.1:8080`. Downloads appear in `./downloads`; the SQLite
+database, logs, and download archives live in `./data`.
+
+Double-click helpers are included:
+
+- `start-windows.bat`
+- `start-mac.command`
+- `start-linux.sh`
+
+The compose port is published on `127.0.0.1` only. To use Stow from another
+device on your LAN, change the mapping to `8080:8080` **and** set `STOW_TOKEN`
+in `.env` first. The container binds `0.0.0.0` internally only because Docker
+needs that to forward the published port.
+
+The container starts briefly as root to fix ownership of the bind-mounted
+`data/` and `downloads/` folders, then runs the app as `STOW_UID:STOW_GID`
+(`1000:1000` by default). It includes ffmpeg and runs as a non-root process.
+
+Data and downloads survive updates:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+If downloads suddenly stop working after YouTube changes something, update
+Stow first; it ships a current yt-dlp.
+
+## Run standalone (no Docker)
+
+Download the release archive for your platform, extract it, and double-click
+`Stow.exe` (Windows) or `Stow` / `Stow.app` (macOS/Linux). Stow starts on the
+first free port in `8080-8090` and opens your browser. No Python or Docker is
+required.
+
+Unsigned-build notes:
+
+- **Windows:** SmartScreen → More info → Run anyway.
+- **macOS:** right-click `Stow.app` → Open, or run
+  `xattr -dr com.apple.quarantine Stow.app`.
+- **Linux:** `chmod +x Stow && ./Stow`.
+
+Build a standalone binary locally:
+
+```bash
+python -m pip install -e ".[build]"
+python scripts/fetch_ffmpeg.py
+STOW_BUNDLED_FFMPEG=vendor/ffmpeg pyinstaller --clean --noconfirm stow.spec
+python scripts/smoke_standalone.py dist/Stow
+```
+
+The GitHub `Standalone` workflow builds Windows x64, macOS arm64/x64, and
+Linux x64 archives with ffmpeg included and attaches them to `v*` releases.
+
+## Run locally
 
 ```bash
 make install
@@ -56,4 +119,4 @@ make ui-install   # once: downloads Chromium
 make ui
 ```
 
-Next: Docker packaging and one-click helpers (Milestone 6).
+Next: hardening, accessibility, security review, and the v0.1.0 release checklist (Milestone 8).

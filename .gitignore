@@ -5,6 +5,7 @@ __pycache__/
 .venv/
 build/
 dist/
+vendor/
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/
@@ -16,6 +17,7 @@ playwright-report/
 # Local app data
 data/
 downloads/
+.env
 *.sqlite3
 *.sqlite3-wal
 *.sqlite3-shm

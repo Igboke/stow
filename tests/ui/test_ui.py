@@ -160,7 +160,7 @@ def test_download_appears_in_library_and_can_be_removed(checked_page: Page, stow
 
 
 def test_cancel_playlist_download(checked_page: Page, stow_server) -> None:
-    server = stow_server(0.25)
+    server = stow_server(0.35)
     checked_page.goto(server.base_url, wait_until="networkidle")
     checked_page.locator("#url").fill(PLAYLIST_URL)
     checked_page.locator("#fetch-button").click()

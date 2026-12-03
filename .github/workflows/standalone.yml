@@ -1,0 +1,81 @@
+name: Standalone
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.asset }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            asset: windows-x64
+            bundle: dist/Stow.exe
+            format: zip
+            ffmpeg: vendor/ffmpeg.exe
+          - os: macos-14
+            asset: macos-arm64
+            bundle: dist/Stow.app
+            format: zip
+            ffmpeg: vendor/ffmpeg
+          - os: macos-13
+            asset: macos-x64
+            bundle: dist/Stow.app
+            format: zip
+            ffmpeg: vendor/ffmpeg
+          - os: ubuntu-22.04
+            asset: linux-x64
+            bundle: dist/Stow
+            format: tar.gz
+            ffmpeg: vendor/ffmpeg
+    runs-on: ${{ matrix.os }}
+    env:
+      STOW_BUNDLED_FFMPEG: ${{ matrix.ffmpeg }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install build dependencies
+        run: python -m pip install -e ".[build]"
+      - name: Fetch ffmpeg
+        run: python scripts/fetch_ffmpeg.py
+      - name: Build
+        run: pyinstaller --clean --noconfirm stow.spec
+      - name: Smoke test
+        run: python scripts/smoke_standalone.py "${{ matrix.bundle }}"
+      - name: Package
+        run: >-
+          python scripts/package_standalone.py
+          --bundle "${{ matrix.bundle }}"
+          --name "Stow-${{ matrix.asset }}"
+          --format "${{ matrix.format }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Stow-${{ matrix.asset }}
+          path: dist/Stow-${{ matrix.asset }}.${{ matrix.format }}
+          if-no-files-found: error
+
+  release:
+    name: Attach release assets
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release/*
+          generate_release_notes: true
+          overwrite_files: true

@@ -97,6 +97,7 @@ class Config:
     token: str | None = None
     max_jobs: int = DEFAULT_MAX_JOBS
     allow_any_url: bool = False
+    allow_unauthenticated_bind: bool = False
     ffmpeg_path: str | None = None
     worker_enabled: bool = True
     log_level: str = "INFO"
@@ -120,10 +121,11 @@ class Config:
             raise ConfigError("STOW_RESOLVE_TIMEOUT must be at least 1 second.")
         if not 0.0 <= self.fake_delay <= 30.0:
             raise ConfigError("STOW_FAKE_DELAY must be between 0 and 30 seconds.")
-        if not is_loopback(self.host) and token is None:
+        if not is_loopback(self.host) and token is None and not self.allow_unauthenticated_bind:
             raise ConfigError(
                 "Refusing to listen on a non-loopback address without STOW_TOKEN. "
-                "Set STOW_TOKEN or bind to 127.0.0.1."
+                "Set STOW_TOKEN, bind to 127.0.0.1, or set "
+                "STOW_ALLOW_UNAUTHENTICATED_BIND=1 only for a container-internal bind."
             )
 
     @classmethod
@@ -151,6 +153,7 @@ class Config:
                 maximum=8,
             ),
             allow_any_url=parse_bool(_env(source, "STOW_ALLOW_ANY_URL")),
+            allow_unauthenticated_bind=parse_bool(_env(source, "STOW_ALLOW_UNAUTHENTICATED_BIND")),
             ffmpeg_path=_env(source, "STOW_FFMPEG"),
             worker_enabled=parse_bool(_env(source, "STOW_WORKER"), default=True),
             log_level=_env(source, "STOW_LOG_LEVEL") or "INFO",

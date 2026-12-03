@@ -53,6 +53,7 @@ def test_env_overrides(tmp_path: Path) -> None:
             "STOW_TOKEN": "  secret  ",
             "STOW_MAX_JOBS": "2",
             "STOW_ALLOW_ANY_URL": "yes",
+            "STOW_ALLOW_UNAUTHENTICATED_BIND": "1",
             "STOW_FFMPEG": "/usr/bin/ffmpeg",
             "STOW_LOG_LEVEL": "debug",
             "STOW_FAKE": "1",
@@ -65,6 +66,7 @@ def test_env_overrides(tmp_path: Path) -> None:
     assert config.token == "secret"
     assert config.max_jobs == 2
     assert config.allow_any_url is True
+    assert config.allow_unauthenticated_bind is True
     assert config.ffmpeg_path == "/usr/bin/ffmpeg"
     assert config.log_level == "DEBUG"
     assert config.fake_downloader is True
@@ -98,6 +100,16 @@ def test_non_loopback_without_token_is_rejected(tmp_path: Path) -> None:
 def test_non_loopback_with_token_is_allowed(tmp_path: Path) -> None:
     config = make_config(tmp_path, host="0.0.0.0", token="secret")
     assert config.token == "secret"
+
+
+def test_non_loopback_can_be_explicitly_trusted_for_containers(tmp_path: Path) -> None:
+    config = make_config(
+        tmp_path,
+        host="0.0.0.0",
+        allow_unauthenticated_bind=True,
+    )
+    assert config.token is None
+    assert config.allow_unauthenticated_bind is True
 
 
 def test_lan_ip_requires_token(tmp_path: Path) -> None:

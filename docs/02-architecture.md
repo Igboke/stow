@@ -485,6 +485,7 @@ Raw exception text is logged, never shown verbatim (it can contain paths/URLs).
 
 - Default host `127.0.0.1`. Docker publishes `127.0.0.1:8080:8080`.
 - If `STOW_HOST` is non-loopback and `STOW_TOKEN` is empty, **refuse to start** with a clear message. LAN/phone access requires a token.
+- `STOW_ALLOW_UNAUTHENTICATED_BIND=1` is the one explicit exception, used by the Docker image because the container must bind `0.0.0.0` for Docker to forward the published port. Compose still publishes only to `127.0.0.1`. Do not combine it with a public port mapping unless `STOW_TOKEN` is set.
 - Optional token: accepted as `X-Stow-Token` header or `token` query parameter (for download links). Compared with `hmac.compare_digest`.
 - No CORS headers by default. Same-origin UI only.
 - CSRF: JSON API with no cookies and a custom header requirement for mutating requests when a token is set; loopback-only by default.
@@ -512,6 +513,7 @@ Raw exception text is logged, never shown verbatim (it can contain paths/URLs).
 | `STOW_HOST` | `127.0.0.1` | Bind address |
 | `STOW_PORT` | `8080` | Bind port |
 | `STOW_TOKEN` | empty | Optional access token; required for non-loopback |
+| `STOW_ALLOW_UNAUTHENTICATED_BIND` | `0` | Docker-only escape hatch for a container-internal `0.0.0.0` bind |
 | `STOW_DATA_DIR` | platform default | SQLite, archives, logs, cookies |
 | `STOW_DOWNLOAD_DIR` | platform default | Finished media |
 | `STOW_FFMPEG` | bundled/`ffmpeg` | ffmpeg binary |
@@ -520,6 +522,7 @@ Raw exception text is logged, never shown verbatim (it can contain paths/URLs).
 | `STOW_ALLOW_ANY_URL` | `0` | Allow non-YouTube URLs |
 | `STOW_LOG_LEVEL` | `INFO` | Logging |
 | `STOW_FAKE` | `0` | Use the fake downloader (tests/demo) |
+| `STOW_FAKE_DELAY` | `0` | Seconds between fake progress ticks; for UI tests/demos |
 
 Platform defaults:
 

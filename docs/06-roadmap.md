@@ -145,6 +145,8 @@ Effort is relative: **S** = a focused session, **M** = a day or two, **L** = sev
 
 ## M6 — Docker packaging
 
+**Status:** done.
+
 **Effort:** M
 
 **Deliverables**
@@ -167,6 +169,9 @@ Effort is relative: **S** = a focused session, **M** = a day or two, **L** = sev
 ---
 
 ## M7 — Standalone build
+
+**Status:** implementation complete. Linux x64 was smoke-tested locally; Windows
+x64 and macOS arm64/x64 builds are produced by the `Standalone` GitHub workflow.
 
 **Effort:** L
 

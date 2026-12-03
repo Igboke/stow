@@ -3,7 +3,7 @@ VENV ?= .venv
 BIN := $(VENV)/bin
 PY := $(BIN)/python
 
-.PHONY: install test lint fmt typecheck coverage check ui ui-install version clean
+.PHONY: install test lint fmt typecheck coverage check ui ui-install desktop standalone docker-build docker-up docker-down docker-logs version clean
 
 install:
 	$(PYTHON) -m venv $(VENV)
@@ -33,7 +33,27 @@ ui:
 ui-install:
 	$(PY) -m playwright install chromium
 
+desktop:
+	$(BIN)/stow-desktop
+
+standalone:
+	$(PY) scripts/fetch_ffmpeg.py
+	STOW_BUNDLED_FFMPEG=vendor/ffmpeg $(BIN)/pyinstaller --clean --noconfirm stow.spec
+	$(PY) scripts/smoke_standalone.py dist/Stow
+
 check: lint typecheck coverage
+
+docker-build:
+	docker build -t stow:local .
+
+docker-up:
+	docker compose up -d --build
+
+docker-down:
+	docker compose down
+
+docker-logs:
+	docker compose logs -f stow
 
 version:
 	$(PY) -m stow --version

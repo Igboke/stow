@@ -15,12 +15,15 @@ A third, optional path (`pipx`/`uvx` from PyPI) is useful for developers but is 
 
 ## Docker
 
+> Implemented: `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `.env.example`,
+> and the `start-windows.bat` / `start-mac.command` / `start-linux.sh` helpers.
+
 ### Image design
 
-- Base: `python:3.12-slim` (Debian).
-- Install `ffmpeg` and `ca-certificates` from apt in the runtime stage.
+- Base: `python:3.12-alpine` (lean, with a compact ffmpeg package).
+- Install `ffmpeg`, `ca-certificates`, `su-exec`, and `tzdata` with `apk` in the runtime stage.
 - Install Python dependencies into a virtualenv in a builder stage; copy the venv into runtime to keep the image lean.
-- Create a non-root user with **UID/GID 1000** (matches the common desktop user; override in compose if needed).
+- A tiny entrypoint starts as root only to repair bind-mount ownership, then uses `su-exec` to run the app as **UID/GID 1000** by default (override with `STOW_UID`/`STOW_GID`).
 - Data: `/data` (SQLite, archives, logs, future cookies).
 - Downloads: `/downloads`.
 - Bind `0.0.0.0:8080` **inside** the container; publish only to `127.0.0.1` on the host by default.
@@ -33,63 +36,69 @@ A third, optional path (`pipx`/`uvx` from PyPI) is useful for developers but is 
 
 ```dockerfile
 # syntax=docker/dockerfile:1
-FROM python:3.12-slim AS builder
-ENV PIP_DISABLE_PIP_VERSION_CHECK=1
+FROM python:3.12-alpine AS builder
+ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_NO_CACHE_DIR=1
 WORKDIR /build
-COPY requirements.txt .
+COPY pyproject.toml README.md ./
+COPY src ./src
 RUN python -m venv /opt/venv \
- && /opt/venv/bin/pip install --no-cache-dir -r requirements.txt
+ && /opt/venv/bin/pip install --upgrade pip \
+ && /opt/venv/bin/pip install .
 
-FROM python:3.12-slim AS runtime
+FROM python:3.12-alpine AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PYTHONPATH=/app/src \
     PATH="/opt/venv/bin:$PATH" \
     STOW_HOST=0.0.0.0 \
     STOW_PORT=8080 \
     STOW_DATA_DIR=/data \
     STOW_DOWNLOAD_DIR=/downloads
-RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg ca-certificates \
- && rm -rf /var/lib/apt/lists/* \
- && useradd --uid 1000 --create-home --shell /usr/sbin/nologin stow \
+RUN apk add --no-cache ca-certificates ffmpeg libstdc++ su-exec tzdata \
+ && adduser -D -u 1000 -h /home/stow stow \
  && mkdir -p /data /downloads \
  && chown -R stow:stow /data /downloads
 COPY --from=builder /opt/venv /opt/venv
-WORKDIR /app
-COPY src ./src
-COPY pyproject.toml README.md ./
-USER stow
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+WORKDIR /home/stow
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health', timeout=3)"
-CMD ["python", "-m", "stow"]
+  CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ.get('STOW_PORT', '8080') + '/api/health', timeout=3)"
+ENTRYPOINT ["docker-entrypoint.sh"]
+CMD ["stow", "serve"]
 ```
 
-> The exact install line will be finalised when `pyproject.toml` exists. The important constraints: non-root, ffmpeg in the image, `/data` + `/downloads` volumes, healthcheck.
+> The actual image is built from the repository root; the entrypoint repairs bind-mount ownership and drops to the configured UID/GID before the app starts. The important constraints: non-root app process, ffmpeg in the image, `/data` + `/downloads` volumes, healthcheck.
 
 ### docker-compose.yml
 
 ```yaml
 services:
   stow:
-    image: ghcr.io/OWNER/stow:latest
-    # build: .
+    image: ${STOW_IMAGE:-stow:local}
+    build:
+      context: .
     container_name: stow
+    init: true
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${STOW_PORT:-8080}:8080"
     volumes:
       - ./downloads:/downloads
       - ./data:/data
     environment:
       TZ: ${TZ:-UTC}
+      STOW_HOST: 0.0.0.0
       STOW_MAX_JOBS: "1"
-    user: "${STOW_UID:-1000}:${STOW_GID:-1000}"
+      STOW_UID: ${STOW_UID:-1000}
+      STOW_GID: ${STOW_GID:-1000}
+      # Docker needs a container-internal 0.0.0.0 bind. The host mapping
+      # remains loopback-only; set STOW_TOKEN before exposing it on a LAN.
+      STOW_ALLOW_UNAUTHENTICATED_BIND: "1"
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health', timeout=3)"]
+      test: ["CMD", "python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ.get('STOW_PORT', '8080') + '/api/health', timeout=3)"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -154,27 +163,33 @@ docker compose up -d
 
 ### Implementation
 
+> Implemented: `src/stow/desktop.py`, `stow.spec`, `scripts/fetch_ffmpeg.py`,
+> `scripts/smoke_standalone.py`, `scripts/package_standalone.py`, and
+> `.github/workflows/standalone.yml`.
+
 - Entry point: `src/stow/desktop.py`.
-- PyInstaller `--onefile` (friendlier distribution) or `--onedir` (faster startup, easier debugging). Start with `--onefile`; measure startup; switch to `--onedir` if cold start > 5 s.
+- PyInstaller one-file build through `stow.spec`.
 - Bundle:
-  - `web/templates`, `web/static`, fonts.
-  - `yt_dlp` and its data files (`--collect-all yt_dlp`).
-  - A platform ffmpeg binary (`--add-binary`).
-  - `certifi` CA bundle.
+  - `web/templates`, `web/static`, fonts via `collect_data_files("stow")`.
+  - `yt_dlp` and its data files via `collect_all("yt_dlp")`.
+  - A platform ffmpeg binary copied into `_MEIPASS`; Stow points `STOW_FFMPEG`
+    at it automatically.
 - Startup:
   1. Resolve data/download dirs (`platformdirs`).
-  2. Pick a port in `8080–8090` that is free.
-  3. Start Waitress in a background thread.
+  2. Pick a port in `8080-8090` that is free (or honor an explicit `STOW_PORT`).
+  3. Start Waitress on a background thread and start the worker.
   4. Wait for `/api/health`.
   5. Open the default browser.
   6. Keep the main thread alive; handle Ctrl+C / window close.
 - Single instance:
   - If a port in range responds to `/api/health` with `app: stow`, open that URL instead of starting a second server.
   - If all ports are occupied by other apps, show a dialog with the error.
-- Logs: `data/stow.log`, rotating 1 MB × 3. On Windows, build with `--noconsole` and surface fatal errors via a native message box (`ctypes.windll.user32.MessageBoxW`); on other platforms, print to stderr and write the log. This avoids adding Tcl/Tk to the bundle.
-- macOS: `--windowed` produces a `.app`; unsigned builds trigger Gatekeeper. README: right-click → Open, or `xattr -dr com.apple.quarantine Stow.app`.
+- Logs: rotating `data/stow.log` (1 MB × 3). Windows fatal errors use a native
+  message box (`ctypes.windll.user32.MessageBoxW`); macOS uses `osascript`;
+  other platforms print to stderr.
+- macOS: `BUNDLE` produces `Stow.app`; unsigned builds trigger Gatekeeper. README: right-click → Open, or `xattr -dr com.apple.quarantine Stow.app`.
 - Windows: SmartScreen may warn. README: More info → Run anyway. Publish SHA256.
-- Linux: AppImage is a later option; start with a tar.gz containing the binary + README.
+- Linux: tar.gz containing the binary + README.
 
 ### Data locations
 
@@ -188,34 +203,31 @@ Override with `STOW_DATA_DIR` / `STOW_DOWNLOAD_DIR`. The UI shows the active pat
 
 ### ffmpeg bundling
 
-Download static builds in CI from a pinned source and verify checksums:
+CI installs `imageio-ffmpeg` and copies its platform ffmpeg binary to
+`vendor/ffmpeg` (or `vendor/ffmpeg.exe`) with `scripts/fetch_ffmpeg.py`.
+PyInstaller embeds it; `desktop.py` sets `STOW_FFMPEG` to the extracted path.
 
-| OS | Source | Notes |
-|---|---|---|
-| Windows x64 | gyan.dev “release essentials” | Common, GPL build |
-| macOS arm64/x64 | evermeet.cx or osxexperts | Separate arch builds |
-| Linux x64 | johnvansickle static builds | GPL build |
-
-- Pin the version and SHA256 in the workflow.
+- The fallback is the system `ffmpeg` on `PATH` when running from source.
 - Include `THIRD_PARTY_NOTICES.md` with ffmpeg's license and source URL.
-- If a static build is unavailable for an arch, fail the build rather than shipping without merge support.
+- If no ffmpeg binary is available, fail the build rather than shipping without
+  merge support.
 
 ### Build matrix
 
 | Runner | Artifact |
 |---|---|
-| `windows-latest` | `Stow-<version>-windows-x64.zip` |
-| `macos-14` | `Stow-<version>-macos-arm64.zip` |
-| `macos-13` | `Stow-<version>-macos-x64.zip` |
-| `ubuntu-22.04` | `Stow-<version>-linux-x64.tar.gz` |
-| `ubuntu-22.04-arm` (optional) | `Stow-<version>-linux-arm64.tar.gz` |
+| `windows-latest` | `Stow-windows-x64.zip` |
+| `macos-14` | `Stow-macos-arm64.zip` |
+| `macos-13` | `Stow-macos-x64.zip` |
+| `ubuntu-22.04` | `Stow-linux-x64.tar.gz` |
+| `ubuntu-22.04-arm` (optional) | `Stow-linux-arm64.tar.gz` |
 
 Each artifact ships with:
 
 - The executable/app.
 - `README.txt` (run + SmartScreen/Gatekeeper notes).
 - `THIRD_PARTY_NOTICES.md`.
-- `SHA256SUMS`.
+- `SHA256SUMS.txt`.
 
 ### Release workflow
 
