@@ -170,6 +170,8 @@ def _estimate(fmts: list[FormatInfo], max_height: int | None) -> int | None:
 def build_presets(fmts: tuple[FormatInfo, ...]) -> tuple[PresetInfo, ...]:
     """Return the fixed preset list, with best-effort size estimates."""
     formats = list(fmts)
+    audio = _best_audio(formats)
+    audio_size = _known_size(audio) if audio is not None else None
     return (
         PresetInfo(
             QualityPreset.BEST, label_for(QualityPreset.BEST), None, _estimate(formats, None)
@@ -192,6 +194,6 @@ def build_presets(fmts: tuple[FormatInfo, ...]) -> tuple[PresetInfo, ...]:
             480,
             _estimate(formats, 480),
         ),
-        PresetInfo(QualityPreset.AUDIO, label_for(QualityPreset.AUDIO), None, None),
+        PresetInfo(QualityPreset.AUDIO, label_for(QualityPreset.AUDIO), None, audio_size),
         PresetInfo(QualityPreset.CUSTOM, label_for(QualityPreset.CUSTOM), None, None),
     )

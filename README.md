@@ -2,7 +2,7 @@
 
 A local-first web UI for the YouTube Playlist CLI downloader.
 
-**Status:** Milestone 1 complete — foundation and domain logic. The web UI and download engine are next. See [`docs/06-roadmap.md`](docs/06-roadmap.md).
+**Status:** Milestone 2 complete — URL resolution works end to end through a real yt-dlp adapter and the JSON API. Jobs, downloads, and the web UI are next. See [`docs/06-roadmap.md`](docs/06-roadmap.md).
 
 ## What it will be
 
@@ -36,4 +36,15 @@ A local-first web UI for the YouTube Playlist CLI downloader.
 
 ## Next step
 
-Approve the plan, then scaffold Milestone 1: foundation, domain logic, and tests.
+Milestone 2 is complete. Run it with:
+
+```bash
+make install
+.venv/bin/stow serve
+# or, with the deterministic fake engine:
+STOW_FAKE=1 .venv/bin/stow serve
+```
+
+Then open `http://127.0.0.1:8080/api/health` or call `POST /api/resolve`.
+
+Next: job persistence, the worker, and the first UI shell.

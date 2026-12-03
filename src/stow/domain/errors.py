@@ -156,3 +156,9 @@ class ConfigError(StowError):
     code = ErrorCode.INTERNAL_ERROR
     http_status = 500
     default_message = "Stow is misconfigured."
+
+
+class InternalError(StowError):
+    code = ErrorCode.INTERNAL_ERROR
+    http_status = 500
+    default_message = "Something went wrong inside Stow."

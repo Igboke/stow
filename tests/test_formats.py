@@ -152,7 +152,8 @@ def test_build_presets_estimates_video_plus_audio() -> None:
     assert presets[QualityPreset.P1080].filesize == 110
     assert presets[QualityPreset.P720].filesize == 60
     assert presets[QualityPreset.P480].filesize == 35
-    assert presets[QualityPreset.AUDIO].filesize is None
+    assert presets[QualityPreset.AUDIO].filesize == 10
+    assert presets[QualityPreset.CUSTOM].filesize is None
     assert [preset.id for preset in build_presets(formats)] == [
         QualityPreset.BEST,
         QualityPreset.P1080,

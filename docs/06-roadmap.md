@@ -47,6 +47,8 @@ Effort is relative: **S** = a focused session, **M** = a day or two, **L** = sev
 
 ## M2 — Resolve
 
+**Status:** done.
+
 **Effort:** M
 
 **Deliverables**

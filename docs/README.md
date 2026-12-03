@@ -1,7 +1,7 @@
 # Stow — planning docs
 
 > **Working title:** Stow. Rename before release if you prefer something else.
-> **Status:** planning complete; Milestone 1 (foundation + domain) implemented.
+> **Status:** planning complete; Milestones 1–2 (foundation, domain, resolve API) implemented.
 > **Last updated:** 2026-12-03
 
 Stow is a **local-first YouTube downloader** that runs on your own computer — in Docker for technical users, or as a standalone app for everyone else. It has a small web UI for single videos and playlists, keeps files on your disk, and sends nothing to a third-party server except the requests needed to talk to YouTube.
