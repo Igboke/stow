@@ -32,6 +32,7 @@ class CreateJobRequest(BaseModel):
     url: str = Field(min_length=1, max_length=MAX_URL_LENGTH)
     kind: JobKind
     quality: QualityPreset
+    title: str | None = Field(default=None, max_length=500)
     custom_format: str | None = Field(default=None, max_length=MAX_CUSTOM_FORMAT_LENGTH)
     playlist_items: str | None = Field(default=None, max_length=MAX_PLAYLIST_ITEMS_LENGTH)
     options: DownloadOptionsRequest = Field(default_factory=DownloadOptionsRequest)

@@ -3,7 +3,7 @@ VENV ?= .venv
 BIN := $(VENV)/bin
 PY := $(BIN)/python
 
-.PHONY: install test lint fmt typecheck coverage check version clean
+.PHONY: install test lint fmt typecheck coverage check ui ui-install version clean
 
 install:
 	$(PYTHON) -m venv $(VENV)
@@ -26,6 +26,12 @@ typecheck:
 
 coverage:
 	$(BIN)/pytest --cov=stow --cov-report=term-missing --cov-fail-under=85
+
+ui:
+	$(BIN)/pytest -m ui -o addopts="-q --strict-markers"
+
+ui-install:
+	$(PY) -m playwright install chromium
 
 check: lint typecheck coverage
 

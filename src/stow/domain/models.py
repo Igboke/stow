@@ -176,6 +176,7 @@ class Job:
     url: str
     kind: JobKind
     quality: QualityPreset
+    title: str | None = None
     custom_format: str | None = None
     playlist_items: str | None = None
     options: DownloadOptions = field(default_factory=DownloadOptions)
@@ -270,6 +271,7 @@ class Job:
             "url": self.url,
             "kind": self.kind.value,
             "quality": self.quality.value,
+            "title": self.title,
             "custom_format": self.custom_format,
             "playlist_items": self.playlist_items,
             "status": self.status.value,

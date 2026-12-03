@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from stow.domain.models import FormatInfo, Job, PlaylistInfo, VideoInfo
+from stow.domain.models import FileRecord, FormatInfo, Job, PlaylistInfo, VideoInfo
 
 
 def _format_dict(fmt: FormatInfo) -> dict[str, object]:
@@ -76,3 +76,9 @@ def serialize_media(media: VideoInfo | PlaylistInfo) -> dict[str, object]:
 
 def serialize_job(job: Job) -> dict[str, object]:
     return job.to_dict()
+
+
+def serialize_file(record: FileRecord) -> dict[str, object]:
+    payload = record.to_dict()
+    payload["download_url"] = f"/api/library/{record.id}/file"
+    return payload

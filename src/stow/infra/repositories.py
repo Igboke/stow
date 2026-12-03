@@ -21,8 +21,8 @@ INSERT INTO jobs (
   id, url, kind, quality, custom_format, playlist_items, options_json, status,
   progress, speed, eta, downloaded_bytes, total_bytes, current_title,
   current_index, total_items, output_dir, error_code, error_message,
-  error_hint, cancel_requested, created_at, started_at, finished_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  error_hint, cancel_requested, created_at, started_at, finished_at, title
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 """
 
 _JOB_UPDATE = """
@@ -31,7 +31,8 @@ UPDATE jobs SET
   options_json = ?, status = ?, progress = ?, speed = ?, eta = ?,
   downloaded_bytes = ?, total_bytes = ?, current_title = ?, current_index = ?,
   total_items = ?, output_dir = ?, error_code = ?, error_message = ?,
-  error_hint = ?, cancel_requested = ?, started_at = ?, finished_at = ?
+  error_hint = ?, cancel_requested = ?, started_at = ?, finished_at = ?,
+  title = ?
 WHERE id = ?
 """
 
@@ -80,6 +81,7 @@ def _job_from_row(row: sqlite3.Row) -> Job:
         url=row["url"],
         kind=JobKind(row["kind"]),
         quality=QualityPreset(row["quality"]),
+        title=row["title"],
         custom_format=row["custom_format"],
         playlist_items=row["playlist_items"],
         options=_parse_options(row["options_json"]),
@@ -127,6 +129,7 @@ def _job_params(job: Job) -> tuple[object, ...]:
         iso(job.created_at),
         iso(job.started_at),
         iso(job.finished_at),
+        job.title,
     )
 
 
@@ -141,7 +144,13 @@ class SqliteJobRepository:
     def update(self, job: Job) -> None:
         params = _job_params(job)
         # Omit created_at; the update starts at url and ends at id.
-        update_params = (*params[1:21], params[22], params[23], params[0])
+        update_params = (
+            *params[1:21],
+            params[22],
+            params[23],
+            params[24],
+            params[0],
+        )
         with self._db.connect() as conn:
             conn.execute(_JOB_UPDATE, update_params)
 
@@ -252,6 +261,12 @@ class SqliteJobRepository:
 _FILE_INSERT = """
 INSERT INTO files (id, job_id, relative_path, title, size, mime, created_at)
 VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(relative_path) DO UPDATE SET
+  job_id = excluded.job_id,
+  title = excluded.title,
+  size = excluded.size,
+  mime = excluded.mime,
+  created_at = excluded.created_at
 """
 
 

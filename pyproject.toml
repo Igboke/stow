@@ -22,8 +22,10 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "mypy>=1.13",
+  "playwright>=1.50",
   "pytest>=8.3",
   "pytest-cov>=6.0",
+  "pytest-playwright>=0.7",
   "ruff>=0.8",
 ]
 
@@ -35,9 +37,15 @@ packages = ["src/stow"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q --strict-markers"
-markers = ["network: requires real network access"]
-filterwarnings = ["error"]
+addopts = "-q --strict-markers -m 'not ui'"
+markers = [
+  "network: requires real network access",
+  "ui: browser tests; run with `pytest -m ui` after installing Playwright",
+]
+filterwarnings = [
+  "error",
+  "ignore:Session-scoped fixtures defined as instance methods are deprecated:pytest.PytestRemovedIn10Warning",
+]
 
 [tool.coverage.run]
 source = ["stow"]
@@ -58,7 +66,7 @@ select = ["E", "F", "I", "B", "UP", "SIM", "S", "RUF"]
 ignore = ["S101"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**/*.py" = ["S101", "S104", "S105", "S106"]
+"tests/**/*.py" = ["S101", "S104", "S105", "S106", "S310", "S603"]
 "scripts/**/*.py" = ["S603", "S607"]
 
 [tool.mypy]

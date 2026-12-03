@@ -28,6 +28,7 @@ def make_job(
         url="https://www.youtube.com/watch?v=dQw4w9WgXcQ",
         kind=JobKind.VIDEO,
         quality=quality,
+        title="A video",
         options=options or DownloadOptions(),
         status=status,
         created_at=created_at or datetime(2026, 12, 3, 12, 0, tzinfo=UTC),
@@ -58,7 +59,7 @@ def test_initialize_is_idempotent(database: Database) -> None:
                 "SELECT name FROM sqlite_master WHERE type = 'table'"
             ).fetchall()
         }
-    assert version == 2
+    assert version == 3
     assert {"jobs", "files", "settings"} <= tables
 
 
@@ -72,8 +73,9 @@ def test_initialize_upgrades_an_existing_v1_database(tmp_path: Path) -> None:
     with sqlite3.connect(path) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         columns = {row[1] for row in conn.execute("PRAGMA table_info(jobs)").fetchall()}
-    assert version == 2
+    assert version == 3
     assert "error_hint" in columns
+    assert "title" in columns
 
 
 def test_job_round_trip(job_repository: SqliteJobRepository) -> None:
@@ -86,6 +88,7 @@ def test_job_round_trip(job_repository: SqliteJobRepository) -> None:
     assert loaded.url == job.url
     assert loaded.kind is JobKind.VIDEO
     assert loaded.quality is QualityPreset.P1080
+    assert loaded.title == "A video"
     assert loaded.options.skip_existing is False
     assert loaded.options.embed_metadata is True
     assert loaded.status is JobStatus.QUEUED
@@ -246,6 +249,34 @@ def test_file_repository_round_trip(
     assert file_repository.delete("f1") is True
     assert file_repository.delete("f1") is False
     assert file_repository.get("f1") is None
+
+
+def test_repeated_file_path_updates_the_existing_record(
+    job_repository: SqliteJobRepository, file_repository: SqliteFileRepository
+) -> None:
+    job_repository.add(make_job())
+    first = make_file("f1")
+    file_repository.add(first)
+
+    replacement = FileRecord(
+        id="f2",
+        job_id="job1",
+        title="A newer title",
+        filename="f1.mp4",
+        relative_path="Folder/f1.mp4",
+        size=2048,
+        mime="video/mp4",
+        created_at=datetime(2026, 12, 4, tzinfo=UTC),
+    )
+    file_repository.add_many([replacement])
+
+    loaded = file_repository.get("f1")
+    assert loaded is not None
+    assert loaded.title == "A newer title"
+    assert loaded.size == 2048
+    assert loaded.created_at == replacement.created_at
+    assert file_repository.get("f2") is None
+    assert len(file_repository.list_files()) == 1
 
 
 def test_file_job_id_can_be_null_after_job_delete(

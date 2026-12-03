@@ -2,7 +2,7 @@
 
 A local-first web UI for the YouTube Playlist CLI downloader.
 
-**Status:** Milestone 3 complete — URL resolution, SQLite job queue, worker, downloads, progress, cancel, and retry work end to end. The web UI is next. See [`docs/06-roadmap.md`](docs/06-roadmap.md).
+**Status:** Milestone 4 complete — the Intake Desk UI, video and playlist flows, live queue, and library work end to end. See [`docs/06-roadmap.md`](docs/06-roadmap.md).
 
 ## What it will be
 
@@ -43,8 +43,17 @@ make install
 STOW_FAKE=1 .venv/bin/stow serve
 ```
 
-Then open `http://127.0.0.1:8080/api/health`. The API supports `POST /api/resolve`,
-`POST /api/jobs`, `GET /api/jobs`, `GET /api/jobs/:id`, cancel, retry, and delete.
-Downloaded files go to the configured downloads folder; job state lives in SQLite.
+Then open `http://127.0.0.1:8080`. Paste a video or playlist link, choose a quality,
+and download. Files go to the configured downloads folder; job state lives in SQLite.
 
-Next: the UI shell and the video flow (Milestone 4).
+The API supports resolve, job create/list/cancel/retry/delete, settings, and library
+download/remove. The UI is same-origin and uses no build step.
+
+UI tests use Playwright:
+
+```bash
+make ui-install   # once: downloads Chromium
+make ui
+```
+
+Next: playlist, queue, and library polish (Milestone 5).

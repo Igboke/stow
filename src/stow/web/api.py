@@ -1,21 +1,28 @@
 from __future__ import annotations
 
+import logging
+import shutil
+from pathlib import Path
 from typing import cast
 
-from flask import Blueprint, Response, current_app, jsonify, request
+from flask import Blueprint, Response, current_app, jsonify, request, send_file
 from flask.typing import ResponseReturnValue
 from pydantic import ValidationError
 
 from stow import __version__
 from stow.config import Config
 from stow.domain.enums import JobStatus
-from stow.domain.errors import BadRequest, WorkerUnavailable
+from stow.domain.errors import BadRequest, InvalidPath, NotFound, WorkerUnavailable
 from stow.domain.models import DownloadOptions
+from stow.infra.repositories import SqliteFileRepository
 from stow.ports.downloader import Downloader
+from stow.ports.files import FileStore
 from stow.services.jobs import JobService
 from stow.services.resolve import ResolveService
 from stow.web.schemas import CreateJobRequest, JobListQuery, ResolveRequest
-from stow.web.serializers import serialize_job, serialize_media
+from stow.web.serializers import serialize_file, serialize_job, serialize_media
+
+log = logging.getLogger(__name__)
 
 bp = Blueprint("api", __name__, url_prefix="/api")
 
@@ -30,6 +37,14 @@ def _jobs() -> JobService:
 
 def _config() -> Config:
     return cast(Config, current_app.extensions["stow_config"])
+
+
+def _file_repository() -> SqliteFileRepository:
+    return cast(SqliteFileRepository, current_app.extensions["stow_file_repository"])
+
+
+def _file_store() -> FileStore:
+    return cast(FileStore, current_app.extensions["stow_file_store"])
 
 
 def _require_worker() -> None:
@@ -57,6 +72,84 @@ def health() -> Response:
             "worker": worker,
         }
     )
+
+
+@bp.get("/settings")
+def settings() -> Response:
+    config = _config()
+    store = _file_store()
+    usage = shutil.disk_usage(store.root)
+    worker_service = current_app.extensions.get("stow_worker")
+    return jsonify(
+        {
+            "version": __version__,
+            "ytdlp": _downloader().version(),
+            "ffmpeg": _downloader().ffmpeg_available(),
+            "worker": bool(worker_service and worker_service.is_running()),
+            "max_jobs": config.max_jobs,
+            "allow_any_url": config.allow_any_url,
+            "data_dir": str(config.data_dir),
+            "downloads_dir": str(store.root),
+            "disk": {
+                "free_bytes": int(usage.free),
+                "total_bytes": int(usage.total),
+            },
+        }
+    )
+
+
+@bp.get("/library")
+def library() -> Response:
+    store = _file_store()
+    repository = _file_repository()
+    files: list[dict[str, object]] = []
+    total_size = 0
+    for record in repository.list_files(limit=500):
+        try:
+            path = store.safe_path(record.relative_path)
+        except InvalidPath:
+            log.warning("event=library.invalid_path file_id=%s", record.id)
+            continue
+        if not path.is_file():
+            log.warning("event=library.missing_file file_id=%s", record.id)
+            continue
+        files.append(serialize_file(record))
+        total_size += record.size
+    return jsonify(
+        {
+            "files": files,
+            "total_size": total_size,
+            "free_space": store.free_space(),
+        }
+    )
+
+
+@bp.get("/library/<file_id>/file")
+def library_file(file_id: str) -> Response:
+    record = _file_repository().get(file_id)
+    if record is None:
+        raise NotFound("That file doesn't exist.")
+    path: Path = _file_store().safe_path(record.relative_path)
+    if not path.is_file():
+        raise NotFound("That file has been moved or deleted.")
+    return send_file(
+        path,
+        mimetype=record.mime,
+        as_attachment=True,
+        download_name=record.filename,
+        conditional=True,
+    )
+
+
+@bp.delete("/library/<file_id>")
+def delete_library_file(file_id: str) -> ResponseReturnValue:
+    repository = _file_repository()
+    record = repository.get(file_id)
+    if record is None:
+        raise NotFound("That file doesn't exist.")
+    _file_store().delete(record)
+    repository.delete(file_id)
+    return Response(status=204)
 
 
 @bp.post("/resolve")
@@ -98,6 +191,7 @@ def create_job() -> ResponseReturnValue:
         url=payload.url,
         kind=payload.kind,
         quality=payload.quality,
+        title=payload.title,
         custom_format=payload.custom_format,
         playlist_items=payload.playlist_items,
         options=DownloadOptions(**payload.options.model_dump()),

@@ -97,6 +97,8 @@ Effort is relative: **S** = a focused session, **M** = a day or two, **L** = sev
 
 ## M4 — UI shell and video flow
 
+**Status:** done.
+
 **Effort:** L
 
 **Deliverables**

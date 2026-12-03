@@ -196,6 +196,7 @@ class QualityPreset(StrEnum):
 | `id` | str | UUID4 hex |
 | `url` | str | canonical URL |
 | `kind` | JobKind | video/playlist |
+| `title` | str? | resolved title, shown in the queue |
 | `quality` | QualityPreset | preset |
 | `custom_format` | str? | required when `quality=custom` |
 | `playlist_items` | str? | yt-dlp syntax, e.g. `1,3,5-7` |
@@ -349,12 +350,13 @@ Delete is explicit and confirmed in the UI. No automatic deletion of user files.
 SQLite, WAL mode, foreign keys on, busy timeout 5 s.
 
 ```sql
-PRAGMA user_version = 2;
+PRAGMA user_version = 3;
 
 CREATE TABLE jobs (
   id                TEXT PRIMARY KEY,
   url               TEXT NOT NULL,
   kind              TEXT NOT NULL,
+  title             TEXT,
   quality           TEXT NOT NULL,
   custom_format     TEXT,
   playlist_items    TEXT,

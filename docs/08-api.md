@@ -269,6 +269,7 @@ Create a download job. Returns `202 Accepted`.
 |---|---|---|---|
 | `url` | string | yes | YouTube allowlist; canonicalized server-side |
 | `kind` | `"video" \| "playlist"` | yes | Must match the URL; video uses `noplaylist` |
+| `title` | string? | no | Resolved title shown in the queue; max 500 chars |
 | `quality` | preset | yes | `best`, `1080`, `720`, `480`, `audio`, `custom` |
 | `custom_format` | string? | if quality=custom | yt-dlp selector, max 200 chars, strict charset |
 | `playlist_items` | string? | no | e.g. `1,3,5-7`; 1-based; max 2000 chars |

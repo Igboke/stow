@@ -40,6 +40,20 @@ def parse_bool(value: str | None, *, default: bool = False) -> bool:
     raise ConfigError(f"Expected a boolean, got {value!r}.")
 
 
+def parse_float(
+    value: str | None, *, default: float, name: str, minimum: float, maximum: float
+) -> float:
+    if value is None:
+        return default
+    try:
+        parsed = float(value)
+    except ValueError as exc:
+        raise ConfigError(f"{name} must be a number.") from exc
+    if not minimum <= parsed <= maximum:
+        raise ConfigError(f"{name} must be between {minimum} and {maximum}.")
+    return parsed
+
+
 def parse_int(value: str | None, *, default: int, name: str, minimum: int, maximum: int) -> int:
     if value is None:
         return default
@@ -87,6 +101,7 @@ class Config:
     worker_enabled: bool = True
     log_level: str = "INFO"
     fake_downloader: bool = False
+    fake_delay: float = 0.0
     resolve_timeout: int = 30
 
     def __post_init__(self) -> None:
@@ -103,6 +118,8 @@ class Config:
             raise ConfigError("STOW_MAX_JOBS must be at least 1.")
         if self.resolve_timeout < 1:
             raise ConfigError("STOW_RESOLVE_TIMEOUT must be at least 1 second.")
+        if not 0.0 <= self.fake_delay <= 30.0:
+            raise ConfigError("STOW_FAKE_DELAY must be between 0 and 30 seconds.")
         if not is_loopback(self.host) and token is None:
             raise ConfigError(
                 "Refusing to listen on a non-loopback address without STOW_TOKEN. "
@@ -138,6 +155,13 @@ class Config:
             worker_enabled=parse_bool(_env(source, "STOW_WORKER"), default=True),
             log_level=_env(source, "STOW_LOG_LEVEL") or "INFO",
             fake_downloader=parse_bool(_env(source, "STOW_FAKE")),
+            fake_delay=parse_float(
+                _env(source, "STOW_FAKE_DELAY"),
+                default=0.0,
+                name="STOW_FAKE_DELAY",
+                minimum=0.0,
+                maximum=30.0,
+            ),
             resolve_timeout=parse_int(
                 _env(source, "STOW_RESOLVE_TIMEOUT"),
                 default=30,

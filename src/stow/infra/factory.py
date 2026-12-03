@@ -8,7 +8,7 @@ from stow.ports.downloader import Downloader
 
 def build_downloader(config: Config) -> Downloader:
     if config.fake_downloader:
-        return FakeDownloader()
+        return FakeDownloader(tick_delay=config.fake_delay)
     return YtDlpDownloader(
         ffmpeg_path=config.ffmpeg_path,
         resolve_timeout=config.resolve_timeout,

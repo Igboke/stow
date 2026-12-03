@@ -56,6 +56,7 @@ def test_env_overrides(tmp_path: Path) -> None:
             "STOW_FFMPEG": "/usr/bin/ffmpeg",
             "STOW_LOG_LEVEL": "debug",
             "STOW_FAKE": "1",
+            "STOW_FAKE_DELAY": "0.25",
             "STOW_WORKER": "0",
             "STOW_RESOLVE_TIMEOUT": "45",
         }
@@ -67,6 +68,7 @@ def test_env_overrides(tmp_path: Path) -> None:
     assert config.ffmpeg_path == "/usr/bin/ffmpeg"
     assert config.log_level == "DEBUG"
     assert config.fake_downloader is True
+    assert config.fake_delay == 0.25
     assert config.worker_enabled is False
     assert config.resolve_timeout == 45
 
