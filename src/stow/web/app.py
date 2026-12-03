@@ -14,6 +14,7 @@ from stow.services.jobs import JobService
 from stow.services.worker import Worker
 from stow.web.api import bp as api_bp
 from stow.web.errors import install_error_handlers
+from stow.web.headers import install_security_headers
 from stow.web.pages import bp as pages_bp
 from stow.web.security import install_token_guard
 
@@ -77,6 +78,7 @@ def create_app(
 
     app.register_blueprint(pages_bp)
     app.register_blueprint(api_bp)
+    install_security_headers(app)
     install_error_handlers(app)
     install_token_guard(app)
     return app

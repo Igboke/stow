@@ -1,7 +1,7 @@
 # Stow — planning docs
 
 > **Working title:** Stow. Rename before release if you prefer something else.
-> **Status:** planning complete; Milestones 1–7 (foundation through Docker and standalone packaging) implemented. Hardening and release polish are next.
+> **Status:** planning complete; Milestones 1–8 automated work implemented. Manual OS/browser QA and the v0.1.0 tag remain.
 > **Last updated:** 2026-12-03
 
 Stow is a **local-first YouTube downloader** that runs on your own computer — in Docker for technical users, or as a standalone app for everyone else. It has a small web UI for single videos and playlists, keeps files on your disk, and sends nothing to a third-party server except the requests needed to talk to YouTube.
@@ -23,6 +23,10 @@ The hosted/Vercel route was rejected because it is either unreliable (datacenter
 | 07 | [Decisions](07-decisions.md) | ADR-style record of the choices and their trade-offs |
 | 08 | [API contract](08-api.md) | Endpoints, payloads, errors, status codes |
 | 09 | [UI flows](09-ui-flows.md) | Screens, states, wireframes, interactions, copy |
+| 10 | [Security review](10-security-review.md) | SSRF, path traversal, token mode, headers, residual risk |
+| 11 | [Troubleshooting](11-troubleshooting.md) | Common install, Docker, download, and token problems |
+| 12 | [Privacy and terms](12-privacy-and-terms.md) | Data flow, network calls, responsible use |
+| 13 | [Release checklist](13-release-checklist.md) | Automated gates, manual QA matrix, release commands |
 
 ---
 

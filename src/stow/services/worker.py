@@ -7,7 +7,8 @@ from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 
 from stow.domain.enums import ErrorCode, JobStatus
-from stow.domain.errors import DownloadCancelled, StowError
+from stow.domain.errors import DiskFull, DownloadCancelled, StowError
+from stow.domain.limits import MIN_FREE_BYTES
 from stow.domain.models import DownloadRequest, FileRecord, Job, JobError, ProgressUpdate
 from stow.infra.repositories import SqliteFileRepository, SqliteJobRepository
 from stow.ports.downloader import Downloader
@@ -189,6 +190,8 @@ class Worker:
         log.info("event=job.start job_id=%s url=%s", job.id, job.url)
 
         try:
+            if self._file_store.free_space() < MIN_FREE_BYTES:
+                raise DiskFull()
             result = self._downloader.download(
                 self._request(job),
                 reporter,

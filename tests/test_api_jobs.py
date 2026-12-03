@@ -98,6 +98,13 @@ def test_create_rejects_bad_custom_selector(client) -> None:
     assert response.get_json()["error"]["code"] == "invalid_quality"
 
 
+def test_create_rejects_when_disk_is_low(client, app, monkeypatch) -> None:
+    monkeypatch.setattr(app.extensions["stow_file_store"], "free_space", lambda: 0)
+    response = create_job(client)
+    assert response.status_code == 422
+    assert response.get_json()["error"]["code"] == "disk_full"
+
+
 def test_create_requires_worker_enabled(tmp_path: Path) -> None:
     config = Config(
         data_dir=tmp_path / "data",

@@ -2,7 +2,7 @@
 
 A local-first web UI for the YouTube Playlist CLI downloader.
 
-**Status:** Milestone 7 implementation complete — Docker, the standalone desktop entrypoint, bundled ffmpeg, PyInstaller packaging, and the release workflow are in place. Linux was smoke-tested locally; Windows/macOS builds run in CI. See [`docs/06-roadmap.md`](docs/06-roadmap.md).
+**Status:** Milestone 8 automated hardening complete — security headers, disk and playlist guards, axe accessibility checks, security/privacy/release docs, and the release checklist are in place. Manual Windows/macOS/browser QA and the `v0.1.0` tag remain. See [`docs/13-release-checklist.md`](docs/13-release-checklist.md).
 
 ## What it will be
 
@@ -33,6 +33,11 @@ A local-first web UI for the YouTube Playlist CLI downloader.
 | [Decisions](docs/07-decisions.md) | ADRs and open questions |
 | [API](docs/08-api.md) | Endpoints, schemas, errors |
 | [UI flows](docs/09-ui-flows.md) | Screens, states, copy, interactions |
+| [Security review](docs/10-security-review.md) | Threat model, controls, residual risks |
+| [Troubleshooting](docs/11-troubleshooting.md) | Common install and download problems |
+| [Privacy and terms](docs/12-privacy-and-terms.md) | Data flow, network calls, responsible use |
+| [Release checklist](docs/13-release-checklist.md) | Quality gates and manual QA matrix |
+| [Changelog](CHANGELOG.md) | User-facing changes |
 
 ## Run with Docker
 

@@ -479,7 +479,7 @@ Raw exception text is logged, never shown verbatim (it can contain paths/URLs).
 - Allowlist by host: `youtube.com`, `www.youtube.com`, `m.youtube.com`, `music.youtube.com`, `youtu.be`, `youtube-nocookie.com`, `www.youtube-nocookie.com`.
 - Require `http`/`https`; reject credentials, ports other than 80/443, IP literals, `localhost`, `.local`, and private/reserved addresses.
 - Normalize to a canonical URL before storing.
-- `STOW_ALLOW_ANY_URL=1` is an explicit advanced opt-in for other yt-dlp-supported sites; it still rejects private/reserved hosts.
+- `STOW_ALLOW_ANY_URL` is reserved for a future release and is not active in v0.1.0. The URL validator still accepts only the explicit YouTube host allowlist, which avoids opening an SSRF surface until the non-YouTube path is designed and tested.
 
 ### Local binding
 
@@ -519,7 +519,7 @@ Raw exception text is logged, never shown verbatim (it can contain paths/URLs).
 | `STOW_FFMPEG` | bundled/`ffmpeg` | ffmpeg binary |
 | `STOW_MAX_JOBS` | `1` | Concurrent worker jobs |
 | `STOW_WORKER` | `1` | Set `0` to disable the worker (tests/tools) |
-| `STOW_ALLOW_ANY_URL` | `0` | Allow non-YouTube URLs |
+| `STOW_ALLOW_ANY_URL` | `0` | Reserved; non-YouTube URLs are not enabled in v0.1.0 |
 | `STOW_LOG_LEVEL` | `INFO` | Logging |
 | `STOW_FAKE` | `0` | Use the fake downloader (tests/demo) |
 | `STOW_FAKE_DELAY` | `0` | Seconds between fake progress ticks; for UI tests/demos |

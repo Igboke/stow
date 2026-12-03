@@ -97,6 +97,7 @@ def test_is_audio() -> None:
         ("1,,2", "1,2"),
         ("4-4", "4"),
         ("1-2,3-4", "1-2,3-4"),
+        ("1-500", "1-500"),
     ],
 )
 def test_parse_playlist_items(value: str | None, expected: str | None) -> None:
@@ -114,6 +115,7 @@ def test_parse_playlist_items(value: str | None, expected: str | None) -> None:
         "-2",
         "10001",
         "1-" + "0" * 10,
+        "1-501",
         ",".join(["10000"] * 400),
     ],
 )

@@ -219,6 +219,15 @@ def test_no_cors_headers(client) -> None:
     assert "Access-Control-Allow-Origin" not in response.headers
 
 
+def test_security_headers(client) -> None:
+    response = client.get("/")
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert response.headers["X-Frame-Options"] == "DENY"
+    assert response.headers["Referrer-Policy"] == "no-referrer"
+    assert "default-src 'self'" in response.headers["Content-Security-Policy"]
+    assert "frame-ancestors 'none'" in response.headers["Content-Security-Policy"]
+
+
 def _token_app(tmp_path: Path) -> Flask:
     config = Config(
         data_dir=tmp_path / "data",

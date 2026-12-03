@@ -109,7 +109,7 @@ def _show_error(message: str) -> None:
 
         ctypes.windll.user32.MessageBoxW(0, message, "Stow", 0x10)  # type: ignore[attr-defined]
     elif sys.platform == "darwin":  # pragma: no cover - macOS-only dialog
-        script = f'display alert "Stow" message "{message.replace(chr(34), chr(39))}"'
+        script = 'display alert "Stow" message "Stow hit an error. See the log for details."'
         subprocess.run(  # noqa: S603 - fixed macOS dialog command
             ["osascript", "-e", script],  # noqa: S607
             check=False,

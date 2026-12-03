@@ -4,6 +4,7 @@ import re
 
 from stow.domain.enums import QualityPreset
 from stow.domain.errors import InvalidPlaylistItems, InvalidQuality
+from stow.domain.limits import MAX_PLAYLIST_SELECTION
 from stow.domain.models import FormatInfo, PresetInfo
 
 MAX_CUSTOM_FORMAT_LENGTH = 200
@@ -98,6 +99,7 @@ def parse_playlist_items(value: str | None) -> str | None:
         raise InvalidPlaylistItems("That selection is too long.")
 
     normalized: list[str] = []
+    total_selected = 0
     for raw_token in text.split(","):
         token = raw_token.strip()
         if not token:
@@ -117,6 +119,12 @@ def parse_playlist_items(value: str | None) -> str | None:
             )
         if end > MAX_PLAYLIST_INDEX:
             raise InvalidPlaylistItems("That playlist position is too large.")
+        total_selected += end - start + 1
+        if total_selected > MAX_PLAYLIST_SELECTION:
+            raise InvalidPlaylistItems(
+                f"Select at most {MAX_PLAYLIST_SELECTION} videos per download.",
+                hint="Split very large playlists into smaller downloads.",
+            )
         normalized.append(f"{start}-{end}" if start != end else str(start))
 
     if not normalized:

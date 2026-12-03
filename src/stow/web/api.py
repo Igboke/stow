@@ -12,7 +12,14 @@ from pydantic import ValidationError
 from stow import __version__
 from stow.config import Config
 from stow.domain.enums import JobStatus
-from stow.domain.errors import BadRequest, InvalidPath, NotFound, WorkerUnavailable
+from stow.domain.errors import (
+    BadRequest,
+    DiskFull,
+    InvalidPath,
+    NotFound,
+    WorkerUnavailable,
+)
+from stow.domain.limits import MIN_FREE_BYTES
 from stow.domain.models import DownloadOptions
 from stow.infra.repositories import SqliteFileRepository
 from stow.ports.downloader import Downloader
@@ -172,6 +179,8 @@ def resolve() -> Response:
 @bp.post("/jobs")
 def create_job() -> ResponseReturnValue:
     _require_worker()
+    if _file_store().free_space() < MIN_FREE_BYTES:
+        raise DiskFull()
     raw = request.get_json(silent=True)
     if raw is None:
         raise BadRequest(

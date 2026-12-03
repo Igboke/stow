@@ -1,0 +1,124 @@
+# 11 — Troubleshooting
+
+## Stow will not start
+
+### Port already in use
+
+The standalone app tries `8080-8090` and picks the first free port. If you set
+`STOW_PORT` explicitly and it is busy, choose another:
+
+```bash
+STOW_PORT=8091 stow serve
+```
+
+For Docker, change `STOW_PORT` in `.env` (the host port) and run
+`docker compose up -d`.
+
+### `Refusing to listen on a non-loopback address without STOW_TOKEN`
+
+This is intentional for `stow serve`. Use `127.0.0.1`, set `STOW_TOKEN`, or set
+both. The Docker image uses `STOW_ALLOW_UNAUTHENTICATED_BIND=1` internally
+because Docker must forward a container port; keep the Compose host mapping on
+`127.0.0.1` unless you also set a token.
+
+### Permission errors on `/data` or `/downloads`
+
+The Docker entrypoint repairs ownership using `STOW_UID` / `STOW_GID`. On Linux,
+match them to your host user:
+
+```bash
+id -u
+id -g
+# then in .env:
+STOW_UID=1000
+STOW_GID=1000
+```
+
+Recreate the container after changing them:
+
+```bash
+docker compose down
+docker compose up -d
+```
+
+### Docker cannot find the image
+
+The Compose file defaults to a locally built `stow:local` image. Build it with:
+
+```bash
+docker compose up -d --build
+```
+
+To use a published image, set `STOW_IMAGE` in `.env` and run
+`docker compose pull && docker compose up -d`.
+
+## Downloads fail
+
+### `bot_check`
+
+YouTube asked for a sign-in check. Wait a moment and retry. If it persists,
+update Stow/yt-dlp first; YouTube changes break old yt-dlp builds regularly.
+
+### `private`, `age_restricted`, or `unavailable`
+
+Stow does not bypass access controls. Private, members-only, and many
+age-restricted videos require cookies/sign-in, which are not supported in
+v0.1.0. Use content you have access to and the rights to download.
+
+### `ffmpeg_missing` or health says `ffmpeg: false`
+
+- Docker: the image includes ffmpeg; rebuild the image if it was customized.
+- Standalone: use the official artifact, which bundles ffmpeg.
+- Source: install ffmpeg and make sure it is on `PATH`, or set `STOW_FFMPEG`.
+
+### `disk_full`
+
+Free space. Stow refuses new jobs below 200 MB free and the worker checks again
+before downloading. Playlist partial files may still exist; they are not shown
+in the library.
+
+### Downloads stop after an update
+
+Open the app and check `GET /api/health` through the UI/health endpoint. Update
+Stow first. If the local server is running, logs are in the platform data
+folder (`stow.log`), or in `./data/stow.log` for Docker.
+
+## Recovering or resetting data
+
+Data and downloads are separate:
+
+- Docker: `./data` and `./downloads`
+- Linux: `~/.local/share/stow`, `~/Downloads/Stow`
+- macOS: `~/Library/Application Support/Stow`, `~/Downloads/Stow`
+- Windows: `%LOCALAPPDATA%\Stow`, `%USERPROFILE%\Downloads\Stow`
+
+To reset the queue/history without deleting downloads, stop Stow and remove only
+the SQLite database and archives folder under the data directory. Do not remove
+the downloads folder unless you intend to delete the files.
+
+## Access and tokens
+
+If `STOW_TOKEN` is set, the UI asks for it once per tab. You can also open:
+
+```text
+http://127.0.0.1:8080/?token=YOUR_TOKEN
+```
+
+The token is kept in `sessionStorage` and removed from the address bar. Direct
+library download links use `?token=` because they are normal browser downloads.
+
+## Windows and macOS warnings
+
+- **Windows SmartScreen:** More info → Run anyway.
+- **macOS Gatekeeper:** right-click `Stow.app` → Open, or
+  `xattr -dr com.apple.quarantine Stow.app`.
+- These builds are unsigned. Verify `SHA256SUMS.txt` before running.
+
+## Logs and support
+
+- Source: terminal output.
+- Docker: `docker compose logs --tail=200 stow`.
+- Standalone: `stow.log` in the data directory (rotating, 1 MB × 3).
+
+Do not paste cookies or tokens into issue reports. Redact local paths if you
+share logs publicly.

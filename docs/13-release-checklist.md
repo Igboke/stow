@@ -1,0 +1,91 @@
+# 13 — Release checklist
+
+## Automated gates
+
+- [x] `ruff format --check .`
+- [x] `ruff check .`
+- [x] `mypy`
+- [x] `pytest --cov=stow` (coverage ≥ 85%)
+- [x] Playwright UI flows (`pytest -m ui`)
+- [x] axe serious/critical scan on idle, video, queue, library, playlist
+- [x] `docker compose config`
+- [x] Docker image builds (linux/amd64) and runs with `STOW_FAKE=1`
+- [x] Docker healthcheck path returns healthy
+- [x] Docker app process is non-root (`ps` shows `stow`, not `root`)
+- [x] Image size under 400 MB (339 MB)
+- [x] Standalone Linux x64 build, smoke test, and bundle size under 250 MB
+- [x] Security review documented in [`10-security-review.md`](10-security-review.md)
+
+## Local performance spot check (fake backend)
+
+Measured on the development machine with Chromium 1440 px:
+
+- page load to network idle: **760 ms**
+- resolve a video: **80 ms** (network-bound against real YouTube)
+- resolve and render a 75-item playlist: **185 ms**
+- expand from 60 to 75 contact cells: **335 ms**
+- no horizontal scroll
+
+The browser tests cover the 60+ playlist path; real-network timings depend on
+YouTube and the connection.
+
+## Release content
+
+- [ ] Version bumped in `pyproject.toml` and `src/stow/__init__.py`
+- [ ] `CHANGELOG.md` reviewed
+- [x] `README.md` install, Docker, and standalone sections
+- [x] `THIRD_PARTY_NOTICES.md`
+- [x] Privacy and terms note
+- [x] Troubleshooting guide
+- [x] Docker and standalone GitHub workflows present
+- [ ] Screenshots refreshed for the release notes
+
+## Manual QA matrix
+
+Sign off on real hardware/browser combinations before tagging. At minimum:
+
+| Platform | Install | First run | Video | Playlist subset | Cancel/retry | Library delete | Notes |
+|---|---|---|---|---|---|---|---|
+| Windows 11 + Docker Desktop | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | loopback compose, `./downloads` |
+| Windows 11 standalone | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | SmartScreen, bundled ffmpeg |
+| macOS arm64 standalone | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | Gatekeeper workaround |
+| macOS x64 standalone | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | CI artifact |
+| Linux x64 Docker | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | UID/GID override |
+| Linux x64 standalone | [x] | [x] | [ ] | [x] | [x] | [x] | fake smoke + bundled ffmpeg; real download checked in Docker |
+| Firefox (desktop) | — | [ ] | [ ] | [ ] | [ ] | [ ] | manual pass |
+| Safari (desktop) | — | [ ] | [ ] | [ ] | [ ] | [ ] | manual pass |
+
+Also verify:
+
+- [ ] 375 px and 1440 px layouts, no horizontal scroll
+- [ ] Keyboard-only run: `/`, Tab, Enter, Space, Esc
+- [ ] Dark mode persists after reload
+- [ ] Reduced-motion mode has no entrance transforms
+- [ ] 200% zoom at 1280 px without horizontal scroll
+- [ ] Token mode: wrong token rejected, correct token unlocks, direct file link works
+- [ ] Downloads folder path matches the footer
+- [ ] A non-technical tester can complete the first-run flow unaided
+
+## Release commands
+
+```bash
+# Local gates
+make check-all
+
+# Docker smoke
+docker compose config
+docker compose up -d --build
+docker compose ps
+docker compose logs --tail=50 stow
+docker compose down
+
+# Standalone Linux smoke (other platforms via CI)
+make standalone
+
+# Tag after manual sign-off
+git tag -a v0.1.0 -m "Stow 0.1.0"
+git push origin main --tags
+```
+
+The `Standalone` workflow attaches artifacts to `v*` tags. The `Docker`
+workflow publishes multi-arch images to GHCR on tags.

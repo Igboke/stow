@@ -3,7 +3,7 @@ VENV ?= .venv
 BIN := $(VENV)/bin
 PY := $(BIN)/python
 
-.PHONY: install test lint fmt typecheck coverage check ui ui-install desktop standalone docker-build docker-up docker-down docker-logs version clean
+.PHONY: install test lint fmt typecheck coverage check check-all ui ui-install desktop standalone docker-build docker-up docker-down docker-logs version clean
 
 install:
 	$(PYTHON) -m venv $(VENV)
@@ -42,6 +42,8 @@ standalone:
 	$(PY) scripts/smoke_standalone.py dist/Stow
 
 check: lint typecheck coverage
+
+check-all: check ui
 
 docker-build:
 	docker build -t stow:local .

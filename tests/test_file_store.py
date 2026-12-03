@@ -40,6 +40,17 @@ def test_safe_path_accepts_nested_relative_path(file_store: LocalFileStore) -> N
     assert path == file_store.root / "Playlist" / "01 - Video.mp4"
 
 
+def test_long_unicode_paths_are_supported(file_store: LocalFileStore) -> None:
+    relative = f"Long playlist {'a' * 80}/{'b' * 100} - Video ünïcode {'c' * 80}.mp4"
+    path = file_store.safe_path(relative)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"x")
+    record = file_store.register(make_job(), [path])[0]
+    assert record.relative_path == relative
+    assert record.filename.startswith("b" * 100)
+    assert record.title.endswith("c" * 80)
+
+
 def test_symlink_escape_is_rejected(file_store: LocalFileStore, tmp_path: Path) -> None:
     outside = tmp_path / "outside.mp4"
     outside.write_bytes(b"x")

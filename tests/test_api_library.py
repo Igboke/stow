@@ -1,8 +1,15 @@
 from __future__ import annotations
 
+from pathlib import Path
+
+from flask import Flask
+
+from stow.config import Config
 from stow.domain.enums import JobKind, QualityPreset
 from stow.domain.models import FileRecord, Job, new_id, utcnow
+from stow.infra.fake_downloader import FakeDownloader
 from stow.infra.repositories import SqliteFileRepository
+from stow.web.app import create_app
 
 
 def make_job(title: str = "A video") -> Job:
@@ -101,6 +108,24 @@ def test_library_lists_existing_files_and_serves_them(
     assert client.get(entry["download_url"]).status_code == 404
 
 
+def test_library_sends_unicode_filenames_safely(
+    client, app, file_store, file_repository: SqliteFileRepository
+) -> None:
+    job = make_job()
+    app.extensions["stow_job_repository"].add(job)
+    path = file_store.root / "Video ünïcode [abc].mp4"
+    path.write_bytes(b"unicode")
+    record = file_store.register(job, [path])[0]
+    file_repository.add(record)
+
+    response = client.get(f"/api/library/{record.id}/file")
+    assert response.status_code == 200
+    disposition = response.headers["Content-Disposition"]
+    assert "filename*" in disposition.lower()
+    assert response.data == b"unicode"
+    response.close()
+
+
 def test_library_skips_missing_files(
     client, app, file_store, file_repository: SqliteFileRepository
 ) -> None:
@@ -131,6 +156,23 @@ def test_library_unknown_file(client) -> None:
     assert response.status_code == 404
     assert response.json["error"]["code"] == "not_found"
     assert client.delete("/api/library/nope").status_code == 404
+
+
+def test_settings_and_library_require_token(tmp_path: Path) -> None:
+    config = Config(
+        data_dir=tmp_path / "data",
+        download_dir=tmp_path / "downloads",
+        token="secret",
+        log_level="WARNING",
+    )
+    app: Flask = create_app(config=config, downloader=FakeDownloader())
+    app.config.update(TESTING=True)
+    client = app.test_client()
+
+    assert client.get("/api/settings").status_code == 401
+    assert client.get("/api/library").status_code == 401
+    assert client.get("/api/settings", headers={"X-Stow-Token": "secret"}).status_code == 200
+    assert client.get("/api/library", headers={"X-Stow-Token": "secret"}).status_code == 200
 
 
 def test_job_title_round_trip(client) -> None:

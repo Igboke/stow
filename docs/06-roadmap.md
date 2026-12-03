@@ -196,6 +196,9 @@ x64 and macOS arm64/x64 builds are produced by the `Standalone` GitHub workflow.
 
 ## M8 — Hardening and release
 
+**Status:** automated hardening complete. Cookies/age-restricted support was not
+approved and is deferred. Manual OS/browser QA and the v0.1.0 tag remain.
+
 **Effort:** M
 
 **Deliverables**

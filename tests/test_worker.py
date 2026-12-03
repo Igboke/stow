@@ -114,6 +114,25 @@ def test_playlist_job_downloads_selected_items(
     assert (file_store.root / files[0].relative_path).is_file()
 
 
+def test_low_disk_fails_the_job_before_download(
+    job_repository: SqliteJobRepository,
+    file_repository: SqliteFileRepository,
+    file_store: LocalFileStore,
+    config: Config,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(file_store, "free_space", lambda: 0)
+    job_repository.add(make_job())
+    worker = make_worker(job_repository, file_repository, file_store, FakeDownloader(), config)
+    worker.run_once()
+    loaded = job_repository.get("job-video")
+    assert loaded is not None
+    assert loaded.status is JobStatus.FAILED
+    assert loaded.error is not None
+    assert loaded.error.code is ErrorCode.DISK_FULL
+    assert file_repository.for_job(loaded.id) == []
+
+
 def test_failure_marks_job_failed(
     job_repository: SqliteJobRepository,
     file_repository: SqliteFileRepository,

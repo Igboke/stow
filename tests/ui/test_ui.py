@@ -3,9 +3,11 @@ from __future__ import annotations
 import json
 
 import pytest
+from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import Page, expect
 
 pytestmark = pytest.mark.ui
+AXE = Axe()
 
 VIDEO_URL = "https://youtu.be/dQw4w9WgXcQ"
 PLAYLIST_URL = "https://www.youtube.com/playlist?list=PLabcdefghijklmnopqrstuvwxyz012345"
@@ -44,6 +46,17 @@ def no_horizontal_scroll(page: Page) -> None:
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), (
         "The page scrolls horizontally."
     )
+
+
+def assert_accessible(page: Page) -> None:
+    page.wait_for_timeout(350)
+    results = AXE.run(page)
+    serious = [
+        violation
+        for violation in results.response["violations"]
+        if violation["impact"] in {"serious", "critical"}
+    ]
+    assert not serious, results.generate_snapshot()
 
 
 def test_idle_page_and_mobile_layout(checked_page: Page, stow_server) -> None:
@@ -174,8 +187,15 @@ def test_cancel_playlist_download(checked_page: Page, stow_server) -> None:
 
     expect(checked_page.locator(".queue-row")).to_have_count(1)
     expect(checked_page.locator(".queue-stamp")).to_have_text("Downloading", timeout=10_000)
-    checked_page.get_by_role("button", name="Cancel download").click()
-    expect(checked_page.locator(".queue-stamp")).to_have_text("Cancelled", timeout=10_000)
+    cancel = checked_page.get_by_role("button", name="Cancel download")
+    cancel.click()
+    try:
+        expect(checked_page.locator(".queue-stamp")).to_have_text("Cancelled", timeout=5_000)
+    except AssertionError:
+        # A progress poll can replace the row between pointer-down and click.
+        if cancel.count() and cancel.is_visible():
+            cancel.click()
+        expect(checked_page.locator(".queue-stamp")).to_have_text("Cancelled", timeout=10_000)
     expect(
         checked_page.get_by_text("No files yet. Your downloads will appear here.")
     ).to_be_visible()
@@ -276,6 +296,31 @@ def test_failed_job_can_be_removed_from_queue(checked_page: Page, stow_server) -
 
     checked_page.get_by_role("button", name="Remove").click()
     expect(checked_page.locator(".queue-row")).to_have_count(0)
+
+
+def test_axe_accessibility_states(checked_page: Page, stow_server) -> None:
+    server = stow_server(1.0)
+    checked_page.goto(server.base_url, wait_until="networkidle")
+    assert_accessible(checked_page)
+
+    checked_page.locator("#url").fill(VIDEO_URL)
+    checked_page.locator("#fetch-button").click()
+    expect(checked_page.locator(".video-card")).to_be_visible()
+    assert_accessible(checked_page)
+
+    checked_page.locator(".download-button").click()
+    expect(checked_page.locator(".queue-row")).to_have_count(1)
+    expect(checked_page.locator(".queue-stamp")).to_have_text("Downloading", timeout=10_000)
+    assert_accessible(checked_page)
+
+    expect(checked_page.locator(".library-row")).to_have_count(1, timeout=15_000)
+    assert_accessible(checked_page)
+
+    checked_page.locator("#url").fill(PLAYLIST_URL)
+    checked_page.locator("#fetch-button").click()
+    expect(checked_page.locator(".playlist-card")).to_be_visible()
+    checked_page.get_by_role("button", name="Select all").click()
+    assert_accessible(checked_page)
 
 
 def test_invalid_url_shows_inline_error(checked_page: Page, stow_server) -> None:
