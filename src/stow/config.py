@@ -1,0 +1,170 @@
+from __future__ import annotations
+
+import ipaddress
+import os
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from platformdirs import user_data_dir, user_downloads_dir
+
+from stow.domain.errors import ConfigError
+from stow.logging import normalize_level
+
+APP_NAME = "Stow"
+APP_SLUG = "stow"
+DEFAULT_HOST = "127.0.0.1"
+DEFAULT_PORT = 8080
+DEFAULT_MAX_JOBS = 1
+
+_TRUE = frozenset({"1", "true", "yes", "on"})
+_FALSE = frozenset({"0", "false", "no", "off", ""})
+
+
+def _env(env: Mapping[str, str], key: str) -> str | None:
+    value = env.get(key)
+    if value is None:
+        return None
+    stripped = value.strip()
+    return stripped or None
+
+
+def parse_bool(value: str | None, *, default: bool = False) -> bool:
+    if value is None:
+        return default
+    normalized = value.strip().lower()
+    if normalized in _TRUE:
+        return True
+    if normalized in _FALSE:
+        return False
+    raise ConfigError(f"Expected a boolean, got {value!r}.")
+
+
+def parse_int(value: str | None, *, default: int, name: str, minimum: int, maximum: int) -> int:
+    if value is None:
+        return default
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise ConfigError(f"{name} must be a whole number.") from exc
+    if not minimum <= parsed <= maximum:
+        raise ConfigError(f"{name} must be between {minimum} and {maximum}.")
+    return parsed
+
+
+def is_loopback(host: str) -> bool:
+    """True for addresses that only accept local connections."""
+    normalized = host.strip().lower()
+    if normalized in {"localhost", "localhost.localdomain"}:
+        return True
+    if normalized == "::1":
+        return True
+    try:
+        address = ipaddress.ip_address(normalized)
+    except ValueError:
+        return False
+    return address.is_loopback
+
+
+def default_data_dir() -> Path:
+    return Path(user_data_dir(APP_NAME, appauthor=False, roaming=False))
+
+
+def default_download_dir() -> Path:
+    return Path(user_downloads_dir()) / APP_NAME
+
+
+@dataclass(frozen=True, slots=True)
+class Config:
+    host: str = DEFAULT_HOST
+    port: int = DEFAULT_PORT
+    data_dir: Path = field(default_factory=default_data_dir)
+    download_dir: Path = field(default_factory=default_download_dir)
+    token: str | None = None
+    max_jobs: int = DEFAULT_MAX_JOBS
+    allow_any_url: bool = False
+    ffmpeg_path: str | None = None
+    log_level: str = "INFO"
+    fake_downloader: bool = False
+    resolve_timeout: int = 30
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "host", self.host.strip() or DEFAULT_HOST)
+        object.__setattr__(self, "data_dir", Path(self.data_dir).expanduser())
+        object.__setattr__(self, "download_dir", Path(self.download_dir).expanduser())
+        token = self.token.strip() if self.token else None
+        object.__setattr__(self, "token", token)
+        object.__setattr__(self, "log_level", normalize_level(self.log_level))
+
+        if not 0 <= self.port <= 65535:
+            raise ConfigError("STOW_PORT must be between 0 and 65535.")
+        if self.max_jobs < 1:
+            raise ConfigError("STOW_MAX_JOBS must be at least 1.")
+        if self.resolve_timeout < 1:
+            raise ConfigError("STOW_RESOLVE_TIMEOUT must be at least 1 second.")
+        if not is_loopback(self.host) and token is None:
+            raise ConfigError(
+                "Refusing to listen on a non-loopback address without STOW_TOKEN. "
+                "Set STOW_TOKEN or bind to 127.0.0.1."
+            )
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str] | None = None) -> Config:
+        source = os.environ if env is None else env
+        data_dir = _env(source, "STOW_DATA_DIR")
+        download_dir = _env(source, "STOW_DOWNLOAD_DIR")
+        return cls(
+            host=_env(source, "STOW_HOST") or DEFAULT_HOST,
+            port=parse_int(
+                _env(source, "STOW_PORT"),
+                default=DEFAULT_PORT,
+                name="STOW_PORT",
+                minimum=0,
+                maximum=65535,
+            ),
+            data_dir=Path(data_dir) if data_dir else default_data_dir(),
+            download_dir=Path(download_dir) if download_dir else default_download_dir(),
+            token=_env(source, "STOW_TOKEN"),
+            max_jobs=parse_int(
+                _env(source, "STOW_MAX_JOBS"),
+                default=DEFAULT_MAX_JOBS,
+                name="STOW_MAX_JOBS",
+                minimum=1,
+                maximum=8,
+            ),
+            allow_any_url=parse_bool(_env(source, "STOW_ALLOW_ANY_URL")),
+            ffmpeg_path=_env(source, "STOW_FFMPEG"),
+            log_level=_env(source, "STOW_LOG_LEVEL") or "INFO",
+            fake_downloader=parse_bool(_env(source, "STOW_FAKE")),
+            resolve_timeout=parse_int(
+                _env(source, "STOW_RESOLVE_TIMEOUT"),
+                default=30,
+                name="STOW_RESOLVE_TIMEOUT",
+                minimum=1,
+                maximum=300,
+            ),
+        )
+
+    @property
+    def db_path(self) -> Path:
+        return self.data_dir / "stow.sqlite3"
+
+    @property
+    def archive_dir(self) -> Path:
+        return self.data_dir / "archives"
+
+    @property
+    def log_path(self) -> Path:
+        return self.data_dir / "stow.log"
+
+    @property
+    def url_for_browser(self) -> str:
+        host = "127.0.0.1" if self.host in {"0.0.0.0", "::"} else self.host  # noqa: S104
+        return f"http://{host}:{self.port}"
+
+    def ensure_dirs(self) -> None:
+        for path in (self.data_dir, self.download_dir, self.archive_dir):
+            try:
+                path.mkdir(parents=True, exist_ok=True)
+            except OSError as exc:
+                raise ConfigError(f"Can't create {path}: {exc}") from exc
