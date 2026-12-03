@@ -3,14 +3,19 @@ from __future__ import annotations
 from typing import cast
 
 from flask import Blueprint, Response, current_app, jsonify, request
+from flask.typing import ResponseReturnValue
 from pydantic import ValidationError
 
 from stow import __version__
-from stow.domain.errors import BadRequest
+from stow.config import Config
+from stow.domain.enums import JobStatus
+from stow.domain.errors import BadRequest, WorkerUnavailable
+from stow.domain.models import DownloadOptions
 from stow.ports.downloader import Downloader
+from stow.services.jobs import JobService
 from stow.services.resolve import ResolveService
-from stow.web.schemas import ResolveRequest
-from stow.web.serializers import serialize_media
+from stow.web.schemas import CreateJobRequest, JobListQuery, ResolveRequest
+from stow.web.serializers import serialize_job, serialize_media
 
 bp = Blueprint("api", __name__, url_prefix="/api")
 
@@ -19,11 +24,29 @@ def _downloader() -> Downloader:
     return cast(Downloader, current_app.extensions["stow_downloader"])
 
 
+def _jobs() -> JobService:
+    return cast(JobService, current_app.extensions["stow_jobs"])
+
+
+def _config() -> Config:
+    return cast(Config, current_app.extensions["stow_config"])
+
+
+def _require_worker() -> None:
+    if not _config().worker_enabled:
+        raise WorkerUnavailable()
+
+
+def _validation_error(message: str, hint: str) -> BadRequest:
+    return BadRequest(message, hint=hint)
+
+
 @bp.get("/health")
 def health() -> Response:
     downloader = _downloader()
     ffmpeg = downloader.ffmpeg_available()
-    worker = bool(current_app.extensions.get("stow_worker_running", False))
+    worker_service = current_app.extensions.get("stow_worker")
+    worker = bool(worker_service and worker_service.is_running())
     return jsonify(
         {
             "status": "ok" if ffmpeg else "degraded",
@@ -51,3 +74,90 @@ def resolve() -> Response:
 
     media = ResolveService(_downloader()).resolve(payload.url, payload.mode)
     return jsonify(serialize_media(media))
+
+
+@bp.post("/jobs")
+def create_job() -> ResponseReturnValue:
+    _require_worker()
+    raw = request.get_json(silent=True)
+    if raw is None:
+        raise BadRequest(
+            "Send a JSON object.",
+            hint='Expected {"url": "...", "kind": "video", "quality": "best"}.',
+        )
+    try:
+        payload = CreateJobRequest.model_validate(raw)
+    except ValidationError as exc:
+        raise _validation_error(
+            "Check the download details and try again.",
+            'Send {"url": "...", "kind": "video|playlist", "quality": '
+            '"best|1080|720|480|audio|custom"}.',
+        ) from exc
+
+    job = _jobs().create(
+        url=payload.url,
+        kind=payload.kind,
+        quality=payload.quality,
+        custom_format=payload.custom_format,
+        playlist_items=payload.playlist_items,
+        options=DownloadOptions(**payload.options.model_dump()),
+    )
+    return jsonify({"job": serialize_job(job)}), 202
+
+
+@bp.get("/jobs")
+def list_jobs() -> ResponseReturnValue:
+    try:
+        query = JobListQuery.model_validate(request.args.to_dict())
+    except ValidationError as exc:
+        raise _validation_error(
+            "Check the list options and try again.",
+            "limit must be between 1 and 200; status must be a job status or active.",
+        ) from exc
+
+    statuses: tuple[JobStatus, ...] | None
+    if query.status in (None, "", "all"):
+        statuses = None
+    elif query.status == "active":
+        statuses = (JobStatus.QUEUED, JobStatus.RUNNING)
+    else:
+        try:
+            statuses = (JobStatus(query.status),)
+        except ValueError as exc:
+            raise _validation_error(
+                "That job status isn't valid.",
+                "Use active, queued, running, completed, failed, or cancelled.",
+            ) from exc
+
+    jobs = _jobs().list(limit=query.limit, statuses=statuses)
+    counts = _jobs().counts()
+    return jsonify(
+        {
+            "jobs": [serialize_job(job) for job in jobs],
+            "active": counts[JobStatus.QUEUED] + counts[JobStatus.RUNNING],
+            "queued": counts[JobStatus.QUEUED],
+        }
+    )
+
+
+@bp.get("/jobs/<job_id>")
+def get_job(job_id: str) -> Response:
+    return jsonify({"job": serialize_job(_jobs().get(job_id))})
+
+
+@bp.post("/jobs/<job_id>/cancel")
+def cancel_job(job_id: str) -> ResponseReturnValue:
+    _require_worker()
+    return jsonify({"job": serialize_job(_jobs().cancel(job_id))}), 202
+
+
+@bp.post("/jobs/<job_id>/retry")
+def retry_job(job_id: str) -> ResponseReturnValue:
+    _require_worker()
+    return jsonify({"job": serialize_job(_jobs().retry(job_id))}), 202
+
+
+@bp.delete("/jobs/<job_id>")
+def delete_job(job_id: str) -> ResponseReturnValue:
+    _jobs().delete(job_id)
+    return Response(status=204)

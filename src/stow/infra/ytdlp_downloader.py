@@ -9,10 +9,13 @@ from typing import Any
 import yt_dlp
 from yt_dlp import YoutubeDL
 
-from stow.domain.enums import JobKind
+from stow.domain.enums import JobKind, QualityPreset
 from stow.domain.errors import (
     AgeRestricted,
     BotCheck,
+    DiskFull,
+    DownloadCancelled,
+    DownloadFailed,
     FfmpegMissing,
     Forbidden,
     PrivateVideo,
@@ -22,13 +25,14 @@ from stow.domain.errors import (
     UnsupportedUrl,
     UpstreamTimeout,
 )
-from stow.domain.formats import build_presets
+from stow.domain.formats import build_presets, selector_for
 from stow.domain.models import (
     DownloadRequest,
     DownloadResult,
     FormatInfo,
     PlaylistEntry,
     PlaylistInfo,
+    ProgressUpdate,
     VideoInfo,
 )
 from stow.ports.downloader import CancelCheck, ProgressCallback
@@ -253,13 +257,14 @@ _ERROR_MARKERS: tuple[tuple[tuple[str, ...], type[StowError]], ...] = (
         Unavailable,
     ),
     (("unsupported url", "no suitable extractor", "is not a valid url"), UnsupportedUrl),
+    (("no space left", "enospc", "disk full", "not enough space"), DiskFull),
     (("403", "forbidden"), Forbidden),
     (("ffmpeg", "ffprobe"), FfmpegMissing),
     (("timed out", "timeout", "read operation timed out"), UpstreamTimeout),
 )
 
 
-def map_ytdlp_error(exc: BaseException) -> StowError:
+def map_ytdlp_error(exc: BaseException, *, fallback: type[StowError] = ResolveFailed) -> StowError:
     """Translate a yt-dlp failure into a user-safe Stow error.
 
     The raw message is logged by the caller, never returned to the browser:
@@ -274,7 +279,7 @@ def map_ytdlp_error(exc: BaseException) -> StowError:
     for markers, error_type in _ERROR_MARKERS:
         if any(marker in message for marker in markers):
             return error_type()
-    return ResolveFailed()
+    return fallback()
 
 
 class YtDlpDownloader:
@@ -338,13 +343,257 @@ class YtDlpDownloader:
             return normalize_playlist(info)
         return normalize_video(info)
 
+    def _download_options(
+        self,
+        request: DownloadRequest,
+        hook: Any,
+        postprocessor_hook: Any,
+    ) -> dict[str, Any]:
+        output_dir = request.output_dir or Path.cwd()
+        output_dir.mkdir(parents=True, exist_ok=True)
+        if request.kind is JobKind.PLAYLIST:
+            template = (
+                output_dir
+                / "%(playlist_title)s"
+                / "%(playlist_index)02d - %(title)s [%(id)s].%(ext)s"
+            )
+        else:
+            template = output_dir / "%(title)s [%(id)s].%(ext)s"
+
+        options: dict[str, Any] = {
+            "outtmpl": str(template),
+            "format": selector_for(request.quality, request.custom_format),
+            "windowsfilenames": True,
+            "trim_file_name": 120,
+            "continuedl": True,
+            "retries": 10,
+            "fragment_retries": 10,
+            "concurrent_fragment_downloads": 4,
+            "ignoreerrors": request.kind is JobKind.PLAYLIST,
+            "noplaylist": request.kind is JobKind.VIDEO,
+            "yes_playlist": request.kind is JobKind.PLAYLIST,
+            "quiet": True,
+            "no_warnings": True,
+            "noprogress": True,
+            "socket_timeout": self._resolve_timeout,
+            "progress_hooks": [hook],
+            "postprocessor_hooks": [postprocessor_hook],
+            "logger": _YtDlpLogger(),
+        }
+        if request.playlist_items:
+            options["playlist_items"] = request.playlist_items
+        if request.quality is not QualityPreset.AUDIO:
+            options["merge_output_format"] = "mp4"
+        if request.options.write_thumbnail:
+            options["writethumbnail"] = True
+
+        postprocessors: list[dict[str, Any]] = []
+        if request.quality is QualityPreset.AUDIO:
+            postprocessors.append(
+                {
+                    "key": "FFmpegExtractAudio",
+                    "preferredcodec": "m4a",
+                    "preferredquality": "0",
+                }
+            )
+        if request.options.embed_metadata:
+            postprocessors.append({"key": "FFmpegMetadata"})
+        if postprocessors:
+            options["postprocessors"] = postprocessors
+
+        if request.options.skip_existing and request.archive_path is not None:
+            request.archive_path.parent.mkdir(parents=True, exist_ok=True)
+            options["download_archive"] = str(request.archive_path)
+
+        if self._cache_dir is not None:
+            options["cachedir"] = str(self._cache_dir)
+        if self._ffmpeg_path:
+            options["ffmpeg_location"] = self._ffmpeg_path
+        return options
+
     def download(
         self,
         request: DownloadRequest,
         on_progress: ProgressCallback,
         is_cancelled: CancelCheck,
-    ) -> DownloadResult:  # pragma: no cover - implemented in Milestone 3
-        raise NotImplementedError("Downloading is implemented in Milestone 3.")
+    ) -> DownloadResult:
+        paths: list[Path] = []
+        state: dict[str, str | None] = {"title": None}
+        seen: set[Path] = set()
+
+        def record_path(value: object) -> None:
+            path = _media_path(value)
+            if path is None or path in seen:
+                return
+            seen.add(path)
+            paths.append(path)
+
+        def hook(data: object) -> None:
+            if is_cancelled():
+                raise DownloadCancelled()
+            payload = _mapping(data)
+            if payload is None:
+                return
+            if payload.get("status") == "finished":
+                record_path(payload.get("filename"))
+            info = _mapping(payload.get("info_dict"))
+            if info is not None:
+                title = _text(info.get("title"))
+                if title is not None:
+                    state["title"] = title
+                playlist_title = _text(info.get("playlist_title"))
+                if playlist_title is not None:
+                    state["playlist_title"] = playlist_title
+            update = _progress_update(payload)
+            if update is not None:
+                on_progress(update)
+
+        def postprocessor_hook(data: object) -> None:
+            if is_cancelled():
+                raise DownloadCancelled()
+            payload = _mapping(data)
+            if payload is None or payload.get("status") != "finished":
+                return
+            info = _mapping(payload.get("info_dict")) or {}
+            record_path(info.get("filepath"))
+            record_path(info.get("_filename"))
+            record_path(payload.get("filepath"))
+
+        options = self._download_options(request, hook, postprocessor_hook)
+        try:
+            with YoutubeDL(options) as ydl:
+                ydl.download([request.url])
+        except DownloadCancelled:
+            raise
+        except StowError:
+            raise
+        except Exception as exc:
+            if _caused_by_cancellation(exc):
+                raise DownloadCancelled() from exc
+            log.warning("yt-dlp download failed for %s: %s", request.url, exc)
+            raise map_ytdlp_error(exc, fallback=DownloadFailed) from exc
+
+        if is_cancelled():
+            raise DownloadCancelled()
+        # Postprocessors replace intermediate files (for example, a downloaded
+        # .webm is deleted after audio extraction), so only keep what survives.
+        paths = [path for path in paths if path.is_file()]
+        if not paths:
+            raise DownloadFailed("No files were downloaded. Check the link and try again.")
+
+        title = state.get("playlist_title") or state.get("title")
+        return DownloadResult(paths=tuple(paths), title=title)
+
+
+_MEDIA_SUFFIXES = frozenset(
+    {
+        ".mp4",
+        ".mkv",
+        ".webm",
+        ".mov",
+        ".avi",
+        ".ts",
+        ".m4a",
+        ".mp3",
+        ".opus",
+        ".ogg",
+        ".flac",
+        ".wav",
+        ".aac",
+    }
+)
+
+
+def _media_path(value: object) -> Path | None:
+    if not isinstance(value, str) or not value:
+        return None
+    path = Path(value)
+    if path.suffix.lower() not in _MEDIA_SUFFIXES:
+        return None
+    try:
+        resolved = path.expanduser().resolve()
+    except OSError:
+        return None
+    if not resolved.is_file():
+        return None
+    return resolved
+
+
+def _caused_by_cancellation(exc: BaseException) -> bool:
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        if isinstance(current, DownloadCancelled):
+            return True
+        seen.add(id(current))
+        current = current.__cause__ or current.__context__
+    return False
+
+
+def _progress_update(data: Mapping[str, Any]) -> ProgressUpdate | None:
+    info = _mapping(data.get("info_dict")) or {}
+    downloaded = _as_int(data.get("downloaded_bytes"))
+    total = _as_int(data.get("total_bytes")) or _as_int(data.get("total_bytes_estimate"))
+    fraction: float | None = None
+    if downloaded is not None and total:
+        fraction = max(0.0, min(downloaded / total, 1.0))
+
+    index = (
+        _as_int(info.get("playlist_autonumber"))
+        or _as_int(data.get("playlist_index"))
+        or _as_int(info.get("playlist_index"))
+    )
+    total_items = (
+        _as_int(info.get("n_entries"))
+        or _as_int(data.get("playlist_count"))
+        or _as_int(info.get("playlist_count"))
+    )
+
+    overall: float | None = None
+    if index is not None and total_items and fraction is not None:
+        overall = ((index - 1) + fraction) / total_items * 100.0
+    elif fraction is not None:
+        overall = fraction * 100.0
+
+    title = _text(info.get("title")) or _text(data.get("title"))
+    update = ProgressUpdate(
+        item_fraction=fraction,
+        overall_progress=overall,
+        downloaded_bytes=downloaded,
+        total_bytes=total,
+        speed=_as_int(data.get("speed")),
+        eta=_as_int(data.get("eta")),
+        current_title=title,
+        current_index=index if total_items else None,
+        total_items=total_items,
+    )
+    if all(
+        value is None
+        for value in (
+            update.overall_progress,
+            update.downloaded_bytes,
+            update.speed,
+            update.current_title,
+        )
+    ):
+        return None
+    return update
+
+
+class _YtDlpLogger:
+    """Forward yt-dlp diagnostics into the application log."""
+
+    def debug(self, message: str) -> None:
+        log.debug("yt-dlp: %s", message)
+
+    def info(self, message: str) -> None:
+        log.debug("yt-dlp: %s", message)
+
+    def warning(self, message: str) -> None:
+        log.warning("yt-dlp: %s", message)
+
+    def error(self, message: str) -> None:
+        log.error("yt-dlp: %s", message)
 
 
 __all__ = [

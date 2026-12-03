@@ -84,6 +84,7 @@ class Config:
     max_jobs: int = DEFAULT_MAX_JOBS
     allow_any_url: bool = False
     ffmpeg_path: str | None = None
+    worker_enabled: bool = True
     log_level: str = "INFO"
     fake_downloader: bool = False
     resolve_timeout: int = 30
@@ -134,6 +135,7 @@ class Config:
             ),
             allow_any_url=parse_bool(_env(source, "STOW_ALLOW_ANY_URL")),
             ffmpeg_path=_env(source, "STOW_FFMPEG"),
+            worker_enabled=parse_bool(_env(source, "STOW_WORKER"), default=True),
             log_level=_env(source, "STOW_LOG_LEVEL") or "INFO",
             fake_downloader=parse_bool(_env(source, "STOW_FAKE")),
             resolve_timeout=parse_int(

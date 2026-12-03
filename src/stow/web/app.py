@@ -3,9 +3,15 @@ from __future__ import annotations
 from flask import Flask
 
 from stow.config import Config
+from stow.infra.db import Database
 from stow.infra.factory import build_downloader
+from stow.infra.file_store import LocalFileStore
+from stow.infra.repositories import SqliteFileRepository, SqliteJobRepository
 from stow.logging import setup_logging
 from stow.ports.downloader import Downloader
+from stow.services.control import JobControl
+from stow.services.jobs import JobService
+from stow.services.worker import Worker
 from stow.web.api import bp as api_bp
 from stow.web.errors import install_error_handlers
 from stow.web.security import install_token_guard
@@ -36,9 +42,37 @@ def create_app(
     app.json.ensure_ascii = False  # type: ignore[attr-defined]
     app.config["MAX_CONTENT_LENGTH"] = MAX_BODY_BYTES
 
+    database = Database(resolved.db_path)
+    database.initialize()
+    job_repository = SqliteJobRepository(database)
+    file_repository = SqliteFileRepository(database)
+    file_store = LocalFileStore(resolved.download_dir)
+    control = JobControl()
+    engine = downloader or build_downloader(resolved)
+    worker = Worker(
+        repository=job_repository,
+        file_repository=file_repository,
+        file_store=file_store,
+        downloader=engine,
+        control=control,
+        archive_dir=resolved.archive_dir,
+        max_jobs=resolved.max_jobs,
+    )
+    jobs = JobService(
+        job_repository,
+        control=control,
+        wake=worker.wake,
+        archive_dir=resolved.archive_dir,
+    )
+
     app.extensions["stow_config"] = resolved
-    app.extensions["stow_downloader"] = downloader or build_downloader(resolved)
-    app.extensions["stow_worker_running"] = False
+    app.extensions["stow_downloader"] = engine
+    app.extensions["stow_database"] = database
+    app.extensions["stow_job_repository"] = job_repository
+    app.extensions["stow_file_repository"] = file_repository
+    app.extensions["stow_file_store"] = file_store
+    app.extensions["stow_jobs"] = jobs
+    app.extensions["stow_worker"] = worker
 
     app.register_blueprint(api_bp)
     install_error_handlers(app)

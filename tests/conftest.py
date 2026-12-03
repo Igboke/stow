@@ -7,7 +7,11 @@ from flask import Flask
 from flask.testing import FlaskClient
 
 from stow.config import Config
+from stow.infra.db import Database
 from stow.infra.fake_downloader import FakeDownloader
+from stow.infra.file_store import LocalFileStore
+from stow.infra.repositories import SqliteFileRepository, SqliteJobRepository
+from stow.services.control import JobControl
 from stow.web.app import create_app
 
 
@@ -37,3 +41,30 @@ def app(config: Config, fake_downloader: FakeDownloader) -> Flask:
 @pytest.fixture
 def client(app: Flask) -> FlaskClient:
     return app.test_client()
+
+
+@pytest.fixture
+def database(config: Config) -> Database:
+    db = Database(config.db_path)
+    db.initialize()
+    return db
+
+
+@pytest.fixture
+def job_repository(database: Database) -> SqliteJobRepository:
+    return SqliteJobRepository(database)
+
+
+@pytest.fixture
+def file_repository(database: Database) -> SqliteFileRepository:
+    return SqliteFileRepository(database)
+
+
+@pytest.fixture
+def file_store(config: Config) -> LocalFileStore:
+    return LocalFileStore(config.download_dir)
+
+
+@pytest.fixture
+def control() -> JobControl:
+    return JobControl()

@@ -71,6 +71,8 @@ Effort is relative: **S** = a focused session, **M** = a day or two, **L** = sev
 
 ## M3 — Jobs and worker
 
+**Status:** done.
+
 **Effort:** M–L
 
 **Deliverables**

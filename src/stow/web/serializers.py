@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from stow.domain.models import FormatInfo, PlaylistInfo, VideoInfo
+from stow.domain.models import FormatInfo, Job, PlaylistInfo, VideoInfo
 
 
 def _format_dict(fmt: FormatInfo) -> dict[str, object]:
@@ -72,3 +72,7 @@ def serialize_media(media: VideoInfo | PlaylistInfo) -> dict[str, object]:
     if isinstance(media, VideoInfo):
         return serialize_video(media)
     return serialize_playlist(media)
+
+
+def serialize_job(job: Job) -> dict[str, object]:
+    return job.to_dict()

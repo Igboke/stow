@@ -1,22 +1,27 @@
 from __future__ import annotations
 
-from stow.domain.enums import JobKind
+import time
+from pathlib import Path
+
+from stow.domain.enums import JobKind, QualityPreset
 from stow.domain.errors import (
     AgeRestricted,
     BotCheck,
+    DownloadCancelled,
     DownloadFailed,
     Forbidden,
     PrivateVideo,
     Unavailable,
     UnsupportedUrl,
 )
-from stow.domain.formats import build_presets
+from stow.domain.formats import build_presets, parse_playlist_items
 from stow.domain.models import (
     DownloadRequest,
     DownloadResult,
     FormatInfo,
     PlaylistEntry,
     PlaylistInfo,
+    ProgressUpdate,
     VideoInfo,
 )
 from stow.ports.downloader import CancelCheck, ProgressCallback
@@ -125,6 +130,25 @@ _MARKERS = (
 )
 
 
+def _selected_indices(spec: str | None, count: int) -> list[int]:
+    """Expand a validated ``playlist_items`` value for the fake engine."""
+    canonical = parse_playlist_items(spec)
+    if canonical is None:
+        return list(range(1, count + 1))
+    selected: list[int] = []
+    for token in canonical.split(","):
+        start_text, _, end_text = token.partition("-")
+        start = int(start_text)
+        end = int(end_text) if end_text else start
+        selected.extend(index for index in range(start, end + 1) if 1 <= index <= count)
+    return sorted(dict.fromkeys(selected))
+
+
+def _safe_name(value: str) -> str:
+    cleaned = "".join(char if char not in '\\/:*?"<>|' else "_" for char in value).strip()
+    return cleaned or "Untitled"
+
+
 class FakeDownloader:
     """A deterministic engine for tests and ``STOW_FAKE=1`` UI runs.
 
@@ -132,8 +156,9 @@ class FakeDownloader:
     the API and UI error states are easy to exercise.
     """
 
-    def __init__(self, *, fail_with: Exception | None = None) -> None:
+    def __init__(self, *, fail_with: Exception | None = None, tick_delay: float = 0.0) -> None:
         self._fail_with = fail_with
+        self._tick_delay = tick_delay
         self.calls: list[tuple[str, JobKind]] = []
 
     def resolve(self, url: str, kind: JobKind) -> VideoInfo | PlaylistInfo:
@@ -147,13 +172,93 @@ class FakeDownloader:
             return _fake_playlist(url)
         return _fake_video(url)
 
+    def _check(self, is_cancelled: CancelCheck) -> None:
+        if is_cancelled():
+            raise DownloadCancelled()
+        if self._tick_delay:
+            time.sleep(self._tick_delay)
+
     def download(
         self,
         request: DownloadRequest,
         on_progress: ProgressCallback,
         is_cancelled: CancelCheck,
-    ) -> DownloadResult:  # pragma: no cover - implemented in Milestone 3
-        raise NotImplementedError("Downloading is implemented in Milestone 3.")
+    ) -> DownloadResult:
+        if self._fail_with is not None:
+            raise self._fail_with
+        for marker, error_type in _MARKERS:
+            if marker in request.url:
+                raise error_type()
+
+        root = request.output_dir or Path.cwd()
+        extension = "m4a" if request.quality is QualityPreset.AUDIO else "mp4"
+
+        if request.kind is JobKind.PLAYLIST:
+            playlist = _fake_playlist(request.url)
+            indices = _selected_indices(request.playlist_items, len(playlist.entries))
+            if not indices:
+                raise DownloadFailed("No playlist items matched that selection.")
+            total = len(indices)
+            folder = root / _safe_name(playlist.title)
+            folder.mkdir(parents=True, exist_ok=True)
+            paths: list[Path] = []
+            for position, index in enumerate(indices, start=1):
+                self._check(is_cancelled)
+                entry = playlist.entries[index - 1]
+                on_progress(
+                    ProgressUpdate(
+                        item_fraction=0.0,
+                        overall_progress=(position - 1) / total * 100.0,
+                        current_title=entry.title,
+                        current_index=position,
+                        total_items=total,
+                    )
+                )
+                filename = f"{position:02d} - {_safe_name(entry.title)} [{entry.id}].{extension}"
+                path = folder / filename
+                path.write_bytes(f"fake media: {entry.title}\n".encode())
+                paths.append(path)
+                self._check(is_cancelled)
+                on_progress(
+                    ProgressUpdate(
+                        item_fraction=1.0,
+                        overall_progress=position / total * 100.0,
+                        downloaded_bytes=position * 1024,
+                        total_bytes=total * 1024,
+                        current_title=entry.title,
+                        current_index=position,
+                        total_items=total,
+                    )
+                )
+            return DownloadResult(paths=tuple(paths), title=playlist.title)
+
+        video = _fake_video(request.url)
+        self._check(is_cancelled)
+        on_progress(
+            ProgressUpdate(
+                item_fraction=0.0,
+                overall_progress=0.0,
+                current_title=video.title,
+                current_index=1,
+                total_items=1,
+            )
+        )
+        root.mkdir(parents=True, exist_ok=True)
+        path = root / f"{_safe_name(video.title)} [{video.id}].{extension}"
+        self._check(is_cancelled)
+        path.write_bytes(b"fake media\n" * 128)
+        on_progress(
+            ProgressUpdate(
+                item_fraction=1.0,
+                overall_progress=100.0,
+                downloaded_bytes=path.stat().st_size,
+                total_bytes=path.stat().st_size,
+                current_title=video.title,
+                current_index=1,
+                total_items=1,
+            )
+        )
+        return DownloadResult(paths=(path,), title=video.title)
 
     def version(self) -> str:
         return "fake-2026.01.01"

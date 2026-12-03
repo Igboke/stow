@@ -13,5 +13,12 @@ def serve(config: Config, *, threads: int = 4) -> None:
     from waitress import serve as waitress_serve
 
     app = create_app(config)
+    worker = app.extensions["stow_worker"]
+    if config.worker_enabled:
+        worker.start()
     log.info("Stow listening on %s", config.url_for_browser)
-    waitress_serve(app, host=config.host, port=config.port, threads=threads)
+    try:
+        waitress_serve(app, host=config.host, port=config.port, threads=threads)
+    finally:
+        if config.worker_enabled:
+            worker.stop()

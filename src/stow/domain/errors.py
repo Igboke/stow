@@ -158,6 +158,10 @@ class ConfigError(StowError):
     default_message = "Stow is misconfigured."
 
 
+class DownloadCancelled(Exception):
+    """Raised by the engine when a cooperative cancellation is honored."""
+
+
 class InternalError(StowError):
     code = ErrorCode.INTERNAL_ERROR
     http_status = 500

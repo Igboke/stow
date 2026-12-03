@@ -119,9 +119,12 @@ class DownloadRequest:
     url: str
     kind: JobKind
     quality: QualityPreset
+    job_id: str = ""
     custom_format: str | None = None
     playlist_items: str | None = None
     options: DownloadOptions = field(default_factory=DownloadOptions)
+    output_dir: Path | None = None
+    archive_path: Path | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -175,6 +178,7 @@ class Job:
     quality: QualityPreset
     custom_format: str | None = None
     playlist_items: str | None = None
+    options: DownloadOptions = field(default_factory=DownloadOptions)
     status: JobStatus = JobStatus.QUEUED
     progress: float = 0.0
     speed: int | None = None

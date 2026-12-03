@@ -349,7 +349,7 @@ Delete is explicit and confirmed in the UI. No automatic deletion of user files.
 SQLite, WAL mode, foreign keys on, busy timeout 5 s.
 
 ```sql
-PRAGMA user_version = 1;
+PRAGMA user_version = 2;
 
 CREATE TABLE jobs (
   id                TEXT PRIMARY KEY,
@@ -370,6 +370,7 @@ CREATE TABLE jobs (
   output_dir        TEXT,
   error_code        TEXT,
   error_message     TEXT,
+  error_hint        TEXT,
   cancel_requested  INTEGER NOT NULL DEFAULT 0,
   created_at        TEXT NOT NULL,
   started_at        TEXT,

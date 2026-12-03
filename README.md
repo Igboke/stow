@@ -2,7 +2,7 @@
 
 A local-first web UI for the YouTube Playlist CLI downloader.
 
-**Status:** Milestone 2 complete — URL resolution works end to end through a real yt-dlp adapter and the JSON API. Jobs, downloads, and the web UI are next. See [`docs/06-roadmap.md`](docs/06-roadmap.md).
+**Status:** Milestone 3 complete — URL resolution, SQLite job queue, worker, downloads, progress, cancel, and retry work end to end. The web UI is next. See [`docs/06-roadmap.md`](docs/06-roadmap.md).
 
 ## What it will be
 
@@ -34,17 +34,17 @@ A local-first web UI for the YouTube Playlist CLI downloader.
 | [API](docs/08-api.md) | Endpoints, schemas, errors |
 | [UI flows](docs/09-ui-flows.md) | Screens, states, copy, interactions |
 
-## Next step
-
-Milestone 2 is complete. Run it with:
+## Run it
 
 ```bash
 make install
 .venv/bin/stow serve
-# or, with the deterministic fake engine:
+# or, with the deterministic fake engine (no network):
 STOW_FAKE=1 .venv/bin/stow serve
 ```
 
-Then open `http://127.0.0.1:8080/api/health` or call `POST /api/resolve`.
+Then open `http://127.0.0.1:8080/api/health`. The API supports `POST /api/resolve`,
+`POST /api/jobs`, `GET /api/jobs`, `GET /api/jobs/:id`, cancel, retry, and delete.
+Downloaded files go to the configured downloads folder; job state lives in SQLite.
 
-Next: job persistence, the worker, and the first UI shell.
+Next: the UI shell and the video flow (Milestone 4).
