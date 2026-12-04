@@ -111,9 +111,18 @@ def test_bundled_ffmpeg(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None
 
 def test_open_browser_is_best_effort(monkeypatch: pytest.MonkeyPatch) -> None:
     seen: list[str] = []
+    monkeypatch.delenv("STOW_NO_BROWSER", raising=False)
     monkeypatch.setattr("stow.desktop.webbrowser.open", lambda url: seen.append(url) or True)
     _open_browser("http://127.0.0.1:8080")
     assert seen == ["http://127.0.0.1:8080"]
+
+
+def test_open_browser_can_be_suppressed(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[str] = []
+    monkeypatch.setenv("STOW_NO_BROWSER", "1")
+    monkeypatch.setattr("stow.desktop.webbrowser.open", lambda url: seen.append(url) or True)
+    _open_browser("http://127.0.0.1:8080")
+    assert seen == []
 
 
 def test_wait_for_health(monkeypatch: pytest.MonkeyPatch) -> None:

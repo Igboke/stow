@@ -217,8 +217,8 @@ PyInstaller embeds it; `desktop.py` sets `STOW_FFMPEG` to the extracted path.
 | Runner | Artifact |
 |---|---|
 | `windows-latest` | `Stow-windows-x64.zip` |
-| `macos-14` | `Stow-macos-arm64.zip` |
-| `macos-13` | `Stow-macos-x64.zip` |
+| `macos-15` (arm64) | `Stow-macos-arm64.zip` |
+| `macos-15-intel` (x64) | `Stow-macos-x64.zip` |
 | `ubuntu-22.04` | `Stow-linux-x64.tar.gz` |
 | `ubuntu-22.04-arm` (optional) | `Stow-linux-arm64.tar.gz` |
 
@@ -233,9 +233,15 @@ Each artifact ships with:
 
 - Trigger: tag `v*`.
 - Build all matrix entries.
-- Run a smoke test: launch with `STOW_FAKE=1`, wait for health, fetch `/`, exit.
+- Run a smoke test: launch with `STOW_FAKE=1` and `STOW_NO_BROWSER=1`, wait
+  for health, fetch `/`, exit.
 - Create a GitHub Release with artifacts and checksums.
 - Keep the previous release available; no auto-update in v1.
+
+> GitHub retires runner images; pin the current labels above. When an image is
+> retired, jobs either cancel before starting (arm64) or queue forever (x64).
+> Check [`actions/runner-images`](https://github.com/actions/runner-images#available-images)
+> before a release and update the matrix and this table together.
 
 ### Why not auto-update?
 

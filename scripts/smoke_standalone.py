@@ -29,6 +29,7 @@ def main() -> int:
         env.update(
             {
                 "STOW_FAKE": "1",
+                "STOW_NO_BROWSER": "1",
                 "STOW_PORT": "8123",
                 "STOW_DATA_DIR": str(root / "data"),
                 "STOW_DOWNLOAD_DIR": str(root / "downloads"),

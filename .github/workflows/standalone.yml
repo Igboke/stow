@@ -20,12 +20,14 @@ jobs:
             bundle: dist/Stow.exe
             format: zip
             ffmpeg: vendor/ffmpeg.exe
-          - os: macos-14
+          # GitHub retired macos-14 (arm64) and macos-13 (x64). These are the
+          # current labels; macos-15-intel is the last Intel image.
+          - os: macos-15
             asset: macos-arm64
             bundle: dist/Stow.app
             format: zip
             ffmpeg: vendor/ffmpeg
-          - os: macos-13
+          - os: macos-15-intel
             asset: macos-x64
             bundle: dist/Stow.app
             format: zip
@@ -36,6 +38,7 @@ jobs:
             format: tar.gz
             ffmpeg: vendor/ffmpeg
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     env:
       STOW_BUNDLED_FFMPEG: ${{ matrix.ffmpeg }}
     steps:
@@ -69,6 +72,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/download-artifact@v4
         with:

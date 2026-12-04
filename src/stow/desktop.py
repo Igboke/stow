@@ -81,6 +81,9 @@ def find_running_instance(host: str, preferred: int | None) -> str | None:
 
 
 def _open_browser(url: str) -> None:
+    if os.environ.get("STOW_NO_BROWSER") == "1":
+        log.info("event=desktop.browser_suppressed url=%s", url)
+        return
     try:
         webbrowser.open(url)
     except Exception:  # pragma: no cover - browser integration is best effort
