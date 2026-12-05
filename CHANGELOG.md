@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 — unreleased
+## 0.2.0 — 2026-12-05
 
 Phone access, without an app, an account, or typing an IP address.
 
