@@ -14,14 +14,96 @@ Base URL: `http://127.0.0.1:8080`
 
 No auth by default (loopback only).
 
-If `STOW_TOKEN` is set, every route except `GET /api/health` requires the token:
+If `STOW_TOKEN` is set, every route except `GET /api/health` and the HTML
+`/pair/<code>` page requires the token. Three forms are accepted:
 
 - Header: `X-Stow-Token: <token>`
-- Or query parameter: `?token=<token>` (used by browser download links)
+- Query parameter: `?token=<token>` (used by browser download links and the
+  desktop launch URL)
+- Cookie: `stow_token=<token>` (set by a successful pairing; `HttpOnly`,
+  `SameSite=Lax`, one-year expiry)
 
 Failures return `401 unauthorized`. Tokens are compared in constant time.
 
 The app refuses to start if `STOW_HOST` is non-loopback and `STOW_TOKEN` is empty.
+The standalone app manages this automatically when phone access is toggled on.
+
+---
+
+## Phone pairing
+
+The host displays a QR code for a **single-use** code that expires after 10
+minutes. Scanning opens an HTML page that sets the token cookie and redirects to
+`/`. Phone pairing does not change the JSON API contract.
+
+All pairing API routes are token-protected like the rest of `/api/`. The two
+toggle routes reject requests from non-loopback clients with
+`409 pairing_unavailable`, so a paired phone cannot turn access off.
+
+### `GET /api/pairing`
+
+Optional query: `host=<candidate-address>` selects a different network address
+for the QR (useful when several adapters are present).
+
+```json
+{
+  "enabled": true,
+  "managed": true,
+  "reason": null,
+  "host": "192.168.1.50",
+  "port": 8080,
+  "candidates": ["192.168.1.50", "10.0.0.8"],
+  "url": "http://192.168.1.50:8080/pair/<code>",
+  "qr": "data:image/svg+xml;charset=utf-8,...",
+  "expires_at": "2026-12-05T10:25:00+00:00",
+  "expires_in": 600,
+  "phone": false,
+  "this_device": true,
+  "container": false,
+  "error": null
+}
+```
+
+- `enabled` — non-loopback bind **and** a token are active.
+- `managed` — a desktop supervisor can toggle access from the UI. False for
+  `stow serve` and Docker; those use `STOW_HOST`/`STOW_TOKEN`.
+- `reason` — `token_required`, `phone_access_off`, or `null`.
+- `phone` — the request came from a non-loopback address.
+- `this_device` — the request carried a pairing cookie.
+- `qr` — a self-contained SVG data URI (safe for the CSP `img-src data:` rule).
+- `error` — a user-safe explanation when no address could be found or a rebind
+  failed.
+
+Responses send `Cache-Control: no-store` and `X-Robots-Tag: noindex`.
+
+### `POST /api/pairing/code`
+
+Rotates the code immediately and returns the same payload with `202`. The
+previous QR stops working.
+
+### `POST /api/pairing/enable`
+
+Desktop-managed installs only; enables phone access, generates a token if
+needed, rebinds the server, sets the auth cookie on the response, and returns the
+status payload with `202`. Returns `409 pairing_unavailable` when Stow was
+started with explicit `STOW_HOST`/`STOW_TOKEN`, or when called from a phone.
+
+### `POST /api/pairing/disable`
+
+Desktop-managed installs only; returns Stow to loopback-only, clears the saved
+token, expires the cookie, and returns the status payload with `202`. If the
+rebind fails, the previous mode is restored and `error` explains it.
+
+### `POST /api/pairing/disconnect`
+
+Clears the caller's auth cookie and returns `204`. Used by **Forget this
+device** on a phone.
+
+### `GET /pair/<code>` (HTML)
+
+Public by design. On success: `303` to `/` with `Set-Cookie: stow_token=...;
+HttpOnly; SameSite=Lax; Path=/`. The code is consumed atomically. Expired, used,
+or disabled tokens render a small explanatory page with HTTP `410`.
 
 ---
 
@@ -60,6 +142,7 @@ The app refuses to start if `STOW_HOST` is non-loopback and `STOW_TOKEN` is empt
 | `invalid_playlist_items` | 422 | Bad selection syntax |
 | `invalid_path` | 400 | Unsafe library path (traversal/symlink escape) |
 | `unauthorized` | 401 | Missing/wrong token |
+| `pairing_unavailable` | 409 | Phone access cannot be changed in this mode or from this device |
 | `not_found` | 404 | Unknown job/file/route |
 | `conflict` | 409 | Illegal state transition (e.g. cancel a completed job) |
 | `payload_too_large` | 413 | Body over the limit |
@@ -79,7 +162,7 @@ Public (no token). Minimal; no filesystem paths.
 {
   "status": "ok",
   "app": "stow",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "ytdlp": "2026.12.01",
   "ffmpeg": true,
   "worker": true
@@ -99,7 +182,7 @@ Requires token if configured.
 
 ```json
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "ytdlp": "2026.12.01",
   "ffmpeg": true,
   "worker": true,

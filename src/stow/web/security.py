@@ -7,6 +7,7 @@ from flask import Flask, Response, request
 
 from stow.config import Config
 from stow.domain.errors import Unauthorized
+from stow.web.pairing import COOKIE_NAME
 
 
 def install_token_guard(app: Flask) -> None:
@@ -24,7 +25,12 @@ def install_token_guard(app: Flask) -> None:
         if not request.path.startswith("/api/") or request.path == "/api/health":
             return None
 
-        supplied = request.headers.get("X-Stow-Token") or request.args.get("token") or ""
+        supplied = (
+            request.headers.get("X-Stow-Token")
+            or request.args.get("token")
+            or request.cookies.get(COOKIE_NAME)
+            or ""
+        )
         if not hmac.compare_digest(supplied.encode("utf-8"), config.token.encode("utf-8")):
             raise Unauthorized()
         return None

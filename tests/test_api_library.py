@@ -4,6 +4,7 @@ from pathlib import Path
 
 from flask import Flask
 
+from stow import __version__
 from stow.config import Config
 from stow.domain.enums import JobKind, QualityPreset
 from stow.domain.models import FileRecord, Job, new_id, utcnow
@@ -52,7 +53,7 @@ def test_settings(client, app) -> None:
     response = client.get("/api/settings")
     assert response.status_code == 200
     data = response.get_json()
-    assert data["version"] == "0.1.0"
+    assert data["version"] == __version__
     assert data["ytdlp"] == "fake-2026.01.01"
     assert data["ffmpeg"] is True
     assert data["worker"] is False

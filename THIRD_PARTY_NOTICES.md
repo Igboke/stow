@@ -10,6 +10,7 @@ third-party software:
 | Pydantic | MIT | https://github.com/pydantic/pydantic |
 | Waitress | ZPL-2.1 | https://github.com/Pylons/waitress |
 | platformdirs | MIT | https://github.com/platformdirs/platformdirs |
+| segno | BSD-3-Clause | https://github.com/heuer/segno |
 | ffmpeg | GPL/LGPL depending on build | https://ffmpeg.org/ |
 | PyInstaller (bootloader) | GPL-2.0 with exception | https://pyinstaller.org/ |
 | Bricolage Grotesque | SIL OFL 1.1 | https://fonts.google.com/specimen/Bricolage+Grotesque |

@@ -49,7 +49,11 @@ def stow_server(tmp_path: Path) -> Iterator[Callable[..., StowServer]]:
     processes: list[subprocess.Popen[str]] = []
     root = Path(__file__).resolve().parents[2]
 
-    def start(delay: float = 0.02, token: str | None = None) -> StowServer:
+    def start(
+        delay: float = 0.02,
+        token: str | None = None,
+        lan: bool = False,
+    ) -> StowServer:
         port = _free_port()
         data_dir = tmp_path / "data"
         downloads = tmp_path / "downloads"
@@ -66,6 +70,8 @@ def stow_server(tmp_path: Path) -> Iterator[Callable[..., StowServer]]:
         )
         if token:
             env["STOW_TOKEN"] = token
+        if lan:
+            env["STOW_PUBLIC_HOST"] = "192.168.1.50"
         process = subprocess.Popen(
             [
                 sys.executable,
@@ -73,7 +79,7 @@ def stow_server(tmp_path: Path) -> Iterator[Callable[..., StowServer]]:
                 "stow",
                 "serve",
                 "--host",
-                "127.0.0.1",
+                "0.0.0.0" if lan else "127.0.0.1",
                 "--port",
                 str(port),
             ],

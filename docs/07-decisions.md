@@ -126,18 +126,20 @@ Lightweight Architecture Decision Records. Each entry states the context, the de
 
 ## ADR-007 — Loopback by default; token required for LAN
 
-**Status:** accepted
+**Status:** accepted (extended for phone pairing in v0.2)
 
 **Context:** The app has no accounts. Binding to `0.0.0.0` without auth would expose downloads and the job API to the local network.
 
-**Decision:** Bind `127.0.0.1` by default. Docker publishes `127.0.0.1:8080:8080`. If `STOW_HOST` is non-loopback, `STOW_TOKEN` is required; the app refuses to start otherwise. The token is checked on API and file routes.
+**Decision:** Bind `127.0.0.1` by default. Docker publishes `127.0.0.1:8080:8080`. If `STOW_HOST` is non-loopback, `STOW_TOKEN` is required; the app refuses to start otherwise. The token is checked on API and file routes. In v0.2 the standalone app can toggle LAN mode from the **Phone** panel: it generates a token, rebinds Waitress live, and shows a single-use QR code. The phone exchanges the code for an `HttpOnly`, `SameSite=Lax` cookie, so the token stays out of the address bar after pairing. The toggle is loopback-only; disabling rotates the token and revokes paired phones.
 
 **Consequences:**
 
 - Safe out-of-the-box.
-- Phone/LAN access needs a token and a deliberate config change.
-- No user accounts, password reset, or sessions to maintain.
-- The token is visible in the URL for download links if query-based; acceptable for a trusted LAN, documented.
+- Phone/LAN access needs an explicit opt-in, a token, and a computer that stays awake.
+- No user accounts, password reset, or server-side sessions to maintain.
+- The pairing cookie is long-lived; **Forget this device** or turning access off is the revocation path.
+- LAN traffic is plain HTTP; it is a trusted-home-network feature, not internet-facing security.
+- The token is visible in the desktop launch URL once; the UI strips it and logs redact it. Download links still use `?token=`.
 
 ---
 

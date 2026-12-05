@@ -220,7 +220,34 @@ approved and is deferred. Manual OS/browser QA and the v0.1.0 tag remain.
 
 ---
 
-## M9 — Optional follow-ups
+## M9 — Phone access (v0.2)
+
+**Status:** done.
+
+**Effort:** M
+
+**Deliverables**
+
+- Single-use pairing codes with a 10-minute TTL and QR SVG rendering.
+- `HttpOnly`/`SameSite=Lax` token cookie accepted by the API guard.
+- Live `0.0.0.0` ↔ loopback rebind in the standalone app, with rollback.
+- Persisted phone-access choice; explicit `STOW_HOST`/`STOW_TOKEN` wins.
+- LAN address detection, `STOW_PUBLIC_HOST`, and a network picker.
+- Phone panel, `/pair/<code>` landing page, and troubleshooting copy.
+- `stow serve --lan`; Docker LAN instructions.
+- Pairing, desktop-runtime, config, CLI, and Playwright/axe tests.
+
+**Acceptance**
+
+- A phone scans the QR and lands in Stow with no typing.
+- Turning access off revokes paired phones and returns to loopback.
+- Unit, browser, and accessibility gates stay green.
+
+**Deferred:** Tailscale/HTTPS remote access, real-device QA on Windows and macOS.
+
+---
+
+## M10 — Optional follow-ups
 
 Pick based on real feedback, not speculation:
 
@@ -228,7 +255,8 @@ Pick based on real feedback, not speculation:
 - Audio codec choice (MP3/Opus/FLAC).
 - Thumbnail/metadata defaults.
 - Drag-and-drop multiple URLs.
-- LAN/phone access with token + QR.
+- Tailscale/HTTPS remote access for phone pairing.
+- Cookie upload for private/age-restricted videos.
 - Non-YouTube sites via `STOW_ALLOW_ANY_URL`.
 - In-app update check.
 - AppImage / Homebrew tap / winget manifest.

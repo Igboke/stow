@@ -3,7 +3,7 @@ VENV ?= .venv
 BIN := $(VENV)/bin
 PY := $(BIN)/python
 
-.PHONY: install test lint fmt typecheck coverage check check-all ui ui-install desktop standalone docker-build docker-up docker-down docker-logs version clean
+.PHONY: install test lint fmt typecheck coverage check check-all ui ui-install desktop standalone docker-build docker-up docker-down docker-logs screenshots version clean
 
 install:
 	$(PYTHON) -m venv $(VENV)
@@ -56,6 +56,9 @@ docker-down:
 
 docker-logs:
 	docker compose logs -f stow
+
+screenshots:
+	$(PY) scripts/make_screenshots.py
 
 version:
 	$(PY) -m stow --version

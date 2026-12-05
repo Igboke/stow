@@ -118,6 +118,12 @@ class Unauthorized(StowError):
     default_message = "This Stow needs its access token."
 
 
+class PairingUnavailable(StowError):
+    code = ErrorCode.PAIRING_UNAVAILABLE
+    http_status = 409
+    default_message = "Phone access can't be changed from this Stow window."
+
+
 class NotFound(StowError):
     code = ErrorCode.NOT_FOUND
     http_status = 404

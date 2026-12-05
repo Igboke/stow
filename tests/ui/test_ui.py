@@ -351,6 +351,52 @@ def test_token_gate(checked_page: Page, stow_server) -> None:
     expect(checked_page.locator("h1")).to_be_visible()
 
 
+def test_phone_pairing_off_state(checked_page: Page, stow_server) -> None:
+    server = stow_server(0.02)
+    checked_page.goto(server.base_url, wait_until="networkidle")
+    checked_page.locator("#pair-button").click()
+
+    expect(checked_page.locator("#pair-dialog")).to_be_visible()
+    expect(checked_page.locator("#pair-title")).to_have_text("Connect your phone")
+    expect(checked_page.locator("[data-lede]")).to_have_text("Stow is desktop-only right now.")
+    expect(checked_page.locator("[data-command-text]")).to_have_text("stow serve --lan")
+    expect(checked_page.get_by_role("button", name="Turn on phone access")).to_be_hidden()
+    assert_accessible(checked_page)
+
+    checked_page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    checked_page.get_by_role("button", name="Copy command").click()
+    expect(checked_page.get_by_text("Command copied")).to_be_visible()
+    checked_page.locator("#pair-close").click()
+    expect(checked_page.locator("#pair-dialog")).to_be_hidden()
+
+
+def test_phone_pairing_shows_a_qr_code(checked_page: Page, stow_server) -> None:
+    token = "ui-pairing-token-1234567890"
+    server = stow_server(0.02, token=token, lan=True)
+    checked_page.goto(f"{server.base_url}/?token={token}", wait_until="networkidle")
+    checked_page.locator("#pair-button").click()
+
+    expect(checked_page.locator("#pair-dialog")).to_be_visible()
+    expect(checked_page.locator(".pair-qr")).to_be_visible()
+    expect(checked_page.locator(".pair-note")).to_contain_text("expires in")
+    url_input = checked_page.locator("[data-url]")
+    first = url_input.input_value()
+    assert first.startswith("http://192.168.1.50:")
+    assert "/pair/" in first
+    qr_src = checked_page.locator(".pair-qr").get_attribute("src") or ""
+    assert qr_src.startswith("data:image/svg+xml")
+
+    checked_page.get_by_role("button", name="New code").click()
+    expect(url_input).not_to_have_value(first)
+    assert_accessible(checked_page)
+
+    checked_page.set_viewport_size({"width": 375, "height": 800})
+    checked_page.wait_for_timeout(100)
+    no_horizontal_scroll(checked_page)
+    checked_page.locator("#pair-close").click()
+    expect(checked_page.locator("#pair-dialog")).to_be_hidden()
+
+
 def test_low_disk_warning(checked_page: Page, stow_server) -> None:
     server = stow_server(0.02)
 

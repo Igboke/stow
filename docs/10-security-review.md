@@ -1,12 +1,13 @@
 # 10 — Security review
 
-**Date:** 2026-12-03
-**Scope:** Stow v0.1.0 — Flask API, web UI, job worker, file store, Docker image, standalone entrypoint.
+**Date:** 2026-12-05
+**Scope:** Stow v0.2 — Flask API, web UI, pairing, job worker, file store, Docker image, standalone entrypoint.
 
-Stow is a local-first application. The primary deployment is loopback-only on the
-user's own computer; Docker publishes only `127.0.0.1`. The threat model focuses
-on malicious links, malicious filenames/metadata, a confused-deputy API, unsafe
-filesystem writes, and accidental network exposure.
+Stow is a local-first application. The default deployment is loopback-only on
+the user's own computer; Docker publishes only `127.0.0.1`. Phone access is an
+explicit opt-in that adds a token and a short-lived pairing flow. The threat
+model focuses on malicious links, malicious filenames/metadata, a confused-deputy
+API, unsafe filesystem writes, and accidental network exposure.
 
 ## Controls
 
@@ -38,9 +39,13 @@ filesystem writes, and accidental network exposure.
 
 - `STOW_TOKEN` uses constant-time comparison (`hmac.compare_digest`).
 - Header `X-Stow-Token` is accepted for API calls; `?token=` is accepted for
-  browser download links.
+  browser download links and the desktop launch URL; the `stow_token` cookie is
+  accepted after pairing.
+- The cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` whenever the
+  request is HTTPS. Pairing over plain LAN HTTP cannot set `Secure`.
 - `GET /api/health` stays public for healthchecks; other API routes require the
-  token when configured.
+  token when configured. The `/pair/<code>` HTML page is public by design and
+  only performs a single-use code exchange.
 - `Config` refuses a non-loopback bind without a token. The Docker image uses a
   narrow explicit exception (`STOW_ALLOW_UNAUTHENTICATED_BIND=1`) only because
   the container must bind `0.0.0.0` internally; Compose still publishes to
@@ -48,6 +53,28 @@ filesystem writes, and accidental network exposure.
 - No CORS headers are emitted. The UI is same-origin only.
 - API errors return user-safe messages; raw yt-dlp and filesystem exceptions are
   logged, not returned.
+
+### Phone pairing
+
+- Codes are 18 random bytes (`secrets.token_urlsafe`, ~144 bits), stored in
+  memory, single-use, and expired after 10 minutes. Comparison is constant-time.
+- Only one code is valid at a time. **New code**, expiry, or a successful scan
+  invalidates the previous one. A second scan gets `410`.
+- The pairing page sets the same long-lived token cookie used by the API. A
+  phone never receives the token in a URL.
+- `POST /api/pairing/enable` and `/disable` are accepted only from loopback.
+  A paired phone can neither extend its access nor disable the host.
+- **Turn off phone access** clears the saved token, so existing phone cookies
+  stop working and the next enable rotates the secret.
+- The desktop token is saved in `data/desktop.json` (atomic write, `0600` where
+  supported) and also passed to the local browser as `?token=` for first launch;
+  logs redact the query string.
+- Host addresses shown in the QR are validated as a DNS name or IPv4 literal
+  (`STOW_PUBLIC_HOST` cannot inject a scheme, port, path, or credentials).
+- Pairing API responses send `no-store` and `noindex`; the QR is an inline SVG
+  data URI, allowed by CSP `img-src 'self' data: https:`.
+- The desktop live toggle owns the Waitress server and rolls back to the
+  previous bind if the new one fails, rather than leaving the app offline.
 
 ### Browser hardening
 
@@ -95,16 +122,31 @@ filesystem writes, and accidental network exposure.
 - `tests/test_api_library.py` — path rejection, Unicode content disposition,
   token-protected settings/library.
 - `tests/test_config.py` — non-loopback refusal, Docker bind exception,
-  configuration bounds.
+  `STOW_PUBLIC_HOST` validation, configuration bounds.
+- `tests/test_pairing.py` — single-use/expiry/rotation, LAN address filtering,
+  QR generation, cookie auth, pairing page exchange, remote toggles rejected,
+  token cookie clearing.
+- `tests/test_desktop_settings.py`, `tests/test_desktop_pairing.py` — settings
+  persistence, token repair, live rebind, failed-rebind rollback.
 - `tests/ui/test_ui.py` — axe serious/critical violations, keyboard flow,
-  invalid URL, token gate, dark mode, responsive layout.
+  invalid URL, token gate, pairing dialog off/on states, dark mode, responsive
+  layout.
 
 ## Residual risks and follow-ups
 
 - Age-restricted/private videos are not solved in v0.1.0. Cookie upload was not
   approved; those videos will fail with a mapped error.
 - Token-in-query download links can appear in browser history or logs. Header
-  auth is used for API calls; query auth is only for direct download links.
+  auth is used for API calls; query auth is only for direct download links. The
+  desktop launch URL also carries the token once; the page strips it from the
+  address bar immediately and logs redact the query string.
+- Phone access is plain HTTP on the LAN. Anyone who can observe the Wi-Fi can
+  capture the cookie or a pairing URL and use Stow until phone access is toggled
+  off. This is acceptable for a trusted home network; a future Tailscale/HTTPS
+  path removes it. Guest Wi-Fi and port forwarding are explicitly unsupported.
+- Pairing codes appear in the browser history of the phone that scans them.
+  They are single-use and expire; the long-lived cookie remains. **Forget this
+  device** clears the cookie on that phone.
 - The `style-src` CSP policy allows inline styles because the UI updates progress
   widths through the CSSOM. Scripts remain strict.
 - Dependency vulnerabilities are not continuously scanned in this repository;

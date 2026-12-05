@@ -201,6 +201,11 @@ Use `create_app(config, downloader=FakeDownloader(...))` and Flask's test client
 | `GET /api/library` | list with sizes |
 | `GET /api/library/:id/file` | 200 attachment, correct headers; 404 missing; 400 traversal |
 | `DELETE /api/library/:id` | 204, file gone; 404 unknown |
+| `GET /api/pairing` | status shapes: off/on, QR data URI, candidates, expiry, `no-store` |
+| `POST /api/pairing/code` | rotates the code; old QR fails |
+| `POST /api/pairing/enable` / `disable` | desktop rebind, cookie set/cleared; remote clients 409 |
+| `POST /api/pairing/disconnect` | clears cookie; paired phone loses API access |
+| `GET /pair/<code>` | 303 + cookie, single-use 410, disabled 410 |
 
 Cross-cutting:
 
@@ -208,7 +213,8 @@ Cross-cutting:
 - Unknown routes return JSON for `/api/*` and HTML for the app.
 - `Content-Type` is `application/json; charset=utf-8`.
 - Oversized payloads rejected (max URL length, max playlist items).
-- Token mode: missing/wrong token → 401; correct header/query → 200.
+- Token mode: missing/wrong token → 401; correct header/query/cookie → 200.
+- Pairing codes are single-use, expire, and are compared in constant time.
 - Non-loopback bind without token refuses to start (config test).
 - CORS headers absent by default.
 
@@ -231,7 +237,12 @@ Flows:
 9. **Keyboard:** Tab through intake, playlist checkboxes, quality, CTA; Space toggles; Esc blurs/clears.
 10. **Dark mode:** toggle, reload, preference persists.
 11. **Responsive:** 375px viewport, no horizontal scroll, contact sheet 2 columns.
-12. **Accessibility:** `axe-core` scan on idle/resolved/queue/library states; no serious violations.
+12. **Accessibility:** `axe-core` scan on idle/resolved/queue/library/pairing
+    states; no serious violations.
+13. **Phone pairing:** off state command/enable copy; enabled state renders QR,
+    address, expiry, **New code**; dialog fits 375 px; **Copy** works.
+14. **Phone client:** a request from a non-loopback address hides the Phone
+    button and the host-only toggle controls.
 
 Determinism:
 
@@ -339,6 +350,7 @@ Before a release:
 | UI | Keyboard-only pass, 200% zoom, reduced motion, dark mode |
 | Ports | 8080 busy → fallback; custom `STOW_PORT` |
 | Security | Non-loopback bind without token refuses; token works; path traversal rejected |
+| Phone | QR pair on iPhone + Android; expiry/reuse; firewall; toggle off revokes; restart persistence |
 | Packaging | Image size, binary size, checksums, notices |
 
 ---

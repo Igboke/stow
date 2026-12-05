@@ -107,6 +107,34 @@ http://127.0.0.1:8080/?token=YOUR_TOKEN
 The token is kept in `sessionStorage` and removed from the address bar. Direct
 library download links use `?token=` because they are normal browser downloads.
 
+## Phone cannot connect
+
+Check, in order:
+
+1. **Same network.** The phone and computer must be on the same Wi-Fi. Guest
+   networks often isolate devices; a phone hotspot works if the computer joins
+   it (it uses mobile data).
+2. **Computer awake and Stow running.** Sleep/suspend stops the server. The
+   browser tab on the computer may be closed; the process must stay open.
+3. **Firewall.** On Windows, allow Stow on **private networks** when Defender
+   asks. On macOS, allow incoming connections for the Stow binary. A corporate
+   VPN can also block inbound LAN traffic—disconnect it for pairing.
+4. **Wrong address.** A VPN, Docker, WSL, or Tailscale adapter can become the
+   first candidate. Use the **Network address** dropdown in the Phone panel.
+   If the right address is missing, set `STOW_PUBLIC_HOST` (for example
+   `STOW_PUBLIC_HOST=192.168.1.50`) and restart Stow.
+5. **Code expired or already used.** Codes are single-use and last 10 minutes.
+   Click **New code** and scan the fresh QR. Reusing an old link shows
+   “That pairing link has expired.”
+6. **Phone lost its cookie** (private browsing, cleared website data). Scan a
+   fresh QR; there is no token to type.
+7. **Docker.** Publishing to `127.0.0.1` is not reachable from a phone. Map
+   `8080:8080` and set `STOW_TOKEN`, as shown in
+   [`04-packaging.md`](04-packaging.md).
+
+**Turn off phone access** on the computer returns Stow to loopback and revokes
+paired phones immediately. The next enable creates a new token.
+
 ## Windows and macOS warnings
 
 - **Windows SmartScreen:** More info → Run anyway.

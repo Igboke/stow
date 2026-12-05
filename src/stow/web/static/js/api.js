@@ -133,6 +133,36 @@ export const api = {
     return request(`/api/jobs/${encodeURIComponent(id)}`, { method: "DELETE" });
   },
 
+  pairing(host = "") {
+    const params = new URLSearchParams();
+    if (host) {
+      params.set("host", host);
+    }
+    const suffix = params.size ? `?${params.toString()}` : "";
+    return request(`/api/pairing${suffix}`);
+  },
+
+  newPairingCode(host = "") {
+    const params = new URLSearchParams();
+    if (host) {
+      params.set("host", host);
+    }
+    const suffix = params.size ? `?${params.toString()}` : "";
+    return request(`/api/pairing/code${suffix}`, { method: "POST" });
+  },
+
+  enablePhoneAccess() {
+    return request("/api/pairing/enable", { method: "POST" });
+  },
+
+  disablePhoneAccess() {
+    return request("/api/pairing/disable", { method: "POST" });
+  },
+
+  disconnectDevice() {
+    return request("/api/pairing/disconnect", { method: "POST" });
+  },
+
   library() {
     return request("/api/library");
   },

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import secrets
 import sys
 from collections.abc import Sequence
 from dataclasses import replace
@@ -25,6 +26,11 @@ def build_parser() -> argparse.ArgumentParser:
     serve_parser = commands.add_parser("serve", help="Start the local web app.")
     serve_parser.add_argument("--host", help="Bind address (default: 127.0.0.1).")
     serve_parser.add_argument("--port", type=int, help="Port (default: 8080).")
+    serve_parser.add_argument(
+        "--lan",
+        action="store_true",
+        help="Accept phones on this Wi-Fi (generates an access token if needed).",
+    )
     return parser
 
 
@@ -42,6 +48,20 @@ def main(argv: Sequence[str] | None = None) -> int:
             config = replace(config, host=args.host)
         if args.port is not None:
             config = replace(config, port=args.port)
+        if args.lan:
+            generated = config.token is None
+            token = config.token or secrets.token_urlsafe(32)
+            config = replace(
+                config,
+                host="0.0.0.0",  # noqa: S104 - explicit --lan opt-in
+                token=token,
+                allow_unauthenticated_bind=False,
+            )
+            if generated:
+                print(f"stow: phone access token: {token}")
+                if config.port:
+                    print(f"stow: open http://127.0.0.1:{config.port}/?token={token}")
+            print("stow: phone access is on. Use the Connect phone panel for a QR code.")
     except ConfigError as exc:
         print(f"stow: {exc.message}", file=sys.stderr)
         return 2

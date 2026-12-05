@@ -223,7 +223,7 @@ Selected items: 2px `--red` outline, red index number, small check mark. Unselec
 
 - Wordmark “Stow” in Bricolage 24px, tight tracking.
 - Subtitle “local video archive” in Plex Mono 11px, muted.
-- Right side: disk-free indicator (mono, updates on load) and theme toggle (sun/moon icon, `aria-pressed`).
+- Right side: disk-free indicator (mono, updates on load), **Phone** (opens the pairing dialog), and theme toggle (sun/moon icon, `aria-pressed`).
 - 1px bottom rule. No logo mark needed; the wordmark is the mark.
 
 ### URL intake

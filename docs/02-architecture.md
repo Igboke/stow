@@ -49,7 +49,9 @@ No cloud. No accounts. No outbound calls except what yt-dlp makes to the source.
 src/stow/
 ├── __init__.py              # version
 ├── __main__.py              # python -m stow
-├── app.py                   # composition root, create_app()
+├── cli.py                   # `stow serve` (including --lan)
+├── desktop.py               # standalone entrypoint, live server supervisor
+├── desktop_settings.py      # persisted phone-access choice
 ├── config.py                # env parsing, paths, defaults
 ├── logging.py               # structured logging setup
 │
@@ -84,18 +86,19 @@ src/stow/
 └── web/
     ├── __init__.py          # blueprint registration
     ├── api.py               # JSON endpoints
+    ├── pairing.py           # QR codes, cookie auth, LAN detection, /pair
+    ├── security.py          # token guard
     ├── schemas.py           # Pydantic request/response models
-    ├── views.py             # GET / shell
+    ├── pages.py             # GET / shell
     ├── errors.py            # error handlers → JSON envelope
     ├── templates/
-    │   ├── base.html
-    │   └── index.html
+    │   ├── index.html
+    │   └── pair.html
     └── static/
-        ├── css/tokens.css
         ├── css/app.css
         ├── js/api.js
-        ├── js/ui.js
-        ├── js/main.js
+        ├── js/app.js
+        ├── js/pairing.js
         └── fonts/*.woff2
 ```
 
@@ -486,9 +489,22 @@ Raw exception text is logged, never shown verbatim (it can contain paths/URLs).
 - Default host `127.0.0.1`. Docker publishes `127.0.0.1:8080:8080`.
 - If `STOW_HOST` is non-loopback and `STOW_TOKEN` is empty, **refuse to start** with a clear message. LAN/phone access requires a token.
 - `STOW_ALLOW_UNAUTHENTICATED_BIND=1` is the one explicit exception, used by the Docker image because the container must bind `0.0.0.0` for Docker to forward the published port. Compose still publishes only to `127.0.0.1`. Do not combine it with a public port mapping unless `STOW_TOKEN` is set.
-- Optional token: accepted as `X-Stow-Token` header or `token` query parameter (for download links). Compared with `hmac.compare_digest`.
+- Optional token: accepted as `X-Stow-Token` header, `token` query parameter (for download links), or the `stow_token` cookie set by pairing. Compared with `hmac.compare_digest`.
 - No CORS headers by default. Same-origin UI only.
-- CSRF: JSON API with no cookies and a custom header requirement for mutating requests when a token is set; loopback-only by default.
+- CSRF: JSON API, `SameSite=Lax` cookie, and a custom header/token for mutating requests when a token is set; loopback-only by default.
+
+### Phone pairing
+
+- `PairingManager` holds one in-memory code (18 random bytes, 10-minute TTL).
+  A scan atomically consumes it and the `/pair/<code>` page sets the cookie.
+- The QR encodes `http://<lan-ip>:<port>/pair/<code>`. Host candidates come from
+  the default route and hostname records, excluding loopback, link-local,
+  Docker/VirtualBox, and public addresses; `STOW_PUBLIC_HOST` pins the value.
+- `DesktopRuntime` owns the Waitress server so phone access can rebind from
+  `127.0.0.1` to `0.0.0.0` (and back) without restarting the process. The saved
+  choice lives in `data/desktop.json`; explicit `STOW_HOST`/`STOW_TOKEN` wins.
+- Toggling off rotates the token, so paired phones lose access immediately.
+- A failed rebind restores the previous config and surfaces an error.
 
 ### Filesystem
 
@@ -513,6 +529,7 @@ Raw exception text is logged, never shown verbatim (it can contain paths/URLs).
 | `STOW_HOST` | `127.0.0.1` | Bind address |
 | `STOW_PORT` | `8080` | Bind port |
 | `STOW_TOKEN` | empty | Optional access token; required for non-loopback |
+| `STOW_PUBLIC_HOST` | empty | Hostname/IP shown in the pairing QR when auto-detection picks the wrong adapter |
 | `STOW_ALLOW_UNAUTHENTICATED_BIND` | `0` | Docker-only escape hatch for a container-internal `0.0.0.0` bind |
 | `STOW_DATA_DIR` | platform default | SQLite, archives, logs, cookies |
 | `STOW_DOWNLOAD_DIR` | platform default | Finished media |

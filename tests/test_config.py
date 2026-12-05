@@ -51,6 +51,7 @@ def test_env_overrides(tmp_path: Path) -> None:
             "STOW_DATA_DIR": str(tmp_path / "data"),
             "STOW_DOWNLOAD_DIR": str(tmp_path / "dl"),
             "STOW_TOKEN": "  secret  ",
+            "STOW_PUBLIC_HOST": " 192.168.1.50 ",
             "STOW_MAX_JOBS": "2",
             "STOW_ALLOW_ANY_URL": "yes",
             "STOW_ALLOW_UNAUTHENTICATED_BIND": "1",
@@ -64,6 +65,7 @@ def test_env_overrides(tmp_path: Path) -> None:
     )
     assert config.port == 9000
     assert config.token == "secret"
+    assert config.public_host == "192.168.1.50"
     assert config.max_jobs == 2
     assert config.allow_any_url is True
     assert config.allow_unauthenticated_bind is True
@@ -116,6 +118,31 @@ def test_lan_ip_requires_token(tmp_path: Path) -> None:
     with pytest.raises(ConfigError):
         make_config(tmp_path, host="192.168.1.10")
     assert make_config(tmp_path, host="192.168.1.10", token="t").token == "t"
+
+
+def test_public_host_is_normalized(tmp_path: Path) -> None:
+    config = make_config(tmp_path, public_host="  Example.COM  ")
+    assert config.public_host == "example.com"
+    assert make_config(tmp_path, public_host="  ").public_host is None
+    assert make_config(tmp_path, public_host="192.168.1.50").public_host == "192.168.1.50"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "http://192.168.1.50",
+        "192.168.1.50:8080",
+        "192.168.1.50/path",
+        "stow local",
+        "-stow.local",
+        "stow..local",
+        "fe80::1",
+        "x" * 254,
+    ],
+)
+def test_public_host_rejects_invalid_values(tmp_path: Path, value: str) -> None:
+    with pytest.raises(ConfigError):
+        make_config(tmp_path, public_host=value)
 
 
 def test_url_for_browser_maps_wildcard_hosts(tmp_path: Path) -> None:

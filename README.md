@@ -1,26 +1,242 @@
-# youtube-downloader-webapp
+<div align="center">
 
-A local-first web UI for the YouTube Playlist CLI downloader.
+# Stow
 
-**Status:** Milestone 8 automated hardening complete — security headers, disk and playlist guards, axe accessibility checks, security/privacy/release docs, and the release checklist are in place. Manual Windows/macOS/browser QA and the `v0.1.0` tag remain. See [`docs/13-release-checklist.md`](docs/13-release-checklist.md).
+**Paste a link. Keep the file.**
 
-## What it will be
+A local-first YouTube downloader for your computer — and, with one scan, your phone.
+No account, no cloud, no telemetry.
 
-- Paste a YouTube video or playlist link.
-- Pick a quality; download with `yt-dlp` + bundled `ffmpeg`.
-- Watch progress, cancel, retry.
-- Keep files on your own computer; no accounts, no cloud, no telemetry.
-- Run it with Docker (`docker compose up -d`) or as a standalone app (double-click).
+[![CI](https://github.com/Igboke/stow/actions/workflows/ci.yml/badge.svg)](https://github.com/Igboke/stow/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Igboke/stow?display_name=tag)](https://github.com/Igboke/stow/releases)
+[![License](https://img.shields.io/badge/license-MIT-2f6f5e.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/python-3.12-3776ab.svg)](pyproject.toml)
+[![Docker](https://img.shields.io/badge/docker-amd64%20%7C%20arm64-2496ed.svg)](Dockerfile)
 
-## Planned stack
+[Download](#install) · [Phone access](#phone-access) · [How it works](#how-it-works) · [Docs](#documentation)
 
-- Flask + Jinja + small vanilla ES modules
-- SQLite job queue + one worker thread
-- `yt-dlp` + `ffmpeg`
-- Docker (amd64/arm64) and PyInstaller standalone builds
-- pytest, Playwright, ruff, mypy, GitHub Actions
+</div>
 
-## Docs
+![Stow desktop interface showing a resolved video, the queue, and the library](docs/assets/stow-hero.png)
+
+Stow is a small web app that turns a YouTube link into a file on your own
+computer. Paste a video or playlist, choose a quality, and watch it download.
+The work happens locally with `yt-dlp` and `ffmpeg`; the UI is served from
+`127.0.0.1` and nothing is uploaded anywhere.
+
+It is built for two people: a technical user who wants a clean, inspectable
+tool, and a non-technical friend who wants to double-click an icon, paste a
+link, and be done. Phone access exists so that friend can scan a QR code and use
+Stow from the sofa without typing an IP address or a token.
+
+## What it does
+
+- **Videos and playlists.** Paste a watch, share, Shorts, live, embed, or
+  playlist link. Long playlists load as a contact sheet so you can pick a subset.
+- **Quality you can reason about.** Best available, 1080p, 720p, audio-only, or
+  a custom `yt-dlp` format selector. File-size estimates appear where available.
+- **A queue that behaves.** Live per-item progress, playlist aggregation,
+  cancel, retry, remove, and crash recovery from a durable SQLite queue.
+- **A library, not a downloads folder in disguise.** Download again, copy the
+  path, or delete from Stow. Disk-space warnings appear before you run out.
+- **Phone access without an app.** A single-use QR code pairs a phone on the
+  same Wi-Fi. The phone gets an `HttpOnly` cookie; it never handles a token.
+- **Local by construction.** Loopback by default, no accounts, no analytics, no
+  telemetry. The only outbound traffic is to YouTube for metadata, thumbnails,
+  and the media itself.
+- **Light and dark, keyboard and screen-reader aware.** The UI respects
+  `prefers-reduced-motion`, has visible focus states, a skip link, and passes
+  `axe` serious/critical checks in every major state.
+
+## Install
+
+### Windows / macOS / Linux — standalone
+
+Download the archive for your platform from
+[Releases](https://github.com/Igboke/stow/releases), extract it, and double-click:
+
+| Platform | File |
+|---|---|
+| Windows x64 | `Stow-windows-x64.zip` → `Stow.exe` |
+| macOS Apple silicon | `Stow-macos-arm64.zip` → `Stow.app` |
+| macOS Intel | `Stow-macos-x64.zip` → `Stow.app` |
+| Linux x64 | `Stow-linux-x64.tar.gz` → `Stow` |
+
+No Python, Docker, or terminal is required. Stow opens its own browser window on
+the first free port in `8080–8090`. Downloads go to `Downloads/Stow`; data lives
+in the platform data directory (shown in the footer).
+
+The builds are unsigned. On Windows, choose **More info → Run anyway** if
+SmartScreen appears. On macOS, right-click `Stow.app → Open`, or run
+`xattr -dr com.apple.quarantine Stow.app`. Verify `SHA256SUMS.txt` first.
+
+### Docker (recommended for a server or always-on machine)
+
+```bash
+git clone https://github.com/Igboke/stow.git
+cd stow
+cp .env.example .env        # optional: change port, UID/GID
+docker compose up -d --build
+```
+
+Open `http://127.0.0.1:8080`. Downloads land in `./downloads`; SQLite, logs, and
+job archives live in `./data`. The image runs as a non-root user and includes
+`ffmpeg`. Multi-arch images are published to GHCR on tagged releases.
+
+One-click helpers for Docker Desktop users are included: `start-windows.bat`,
+`start-mac.command`, and `start-linux.sh`.
+
+### From source
+
+```bash
+git clone https://github.com/Igboke/stow.git
+cd stow
+make install
+.venv/bin/stow serve
+```
+
+Open `http://127.0.0.1:8080`. To run against the deterministic fake backend with
+no network access:
+
+```bash
+STOW_FAKE=1 .venv/bin/stow serve
+```
+
+## Phone access
+
+Phone access is for the common case: Stow is running on a laptop or desktop, and
+you want to add a link from your phone on the same Wi-Fi.
+
+1. Open Stow on the computer and click **Phone** in the header.
+2. Click **Turn on phone access**. Stow generates a token, saves the choice, and
+   rebinds the local server to the LAN without restarting.
+3. Scan the QR code with the phone camera. The phone opens Stow, already signed
+   in. No app, no IP address, no token to type.
+4. Close the tab and come back later — the cookie lasts a year. To revoke it,
+   use **Forget this device** on the phone or **Turn off phone access** on the
+   computer.
+
+Pairing codes are single-use and expire after 10 minutes. **New code**
+invalidates the previous QR immediately. Only the computer can turn phone access
+on or off or rotate the token; a paired phone cannot extend its own access.
+
+A few practical notes:
+
+- The computer must stay awake and Stow must keep running. Closing the browser
+  tab is fine; closing Stow is not.
+- On Windows, allow Stow on **private networks** when Defender Firewall asks.
+  Guest Wi-Fi networks often isolate devices and will not work.
+- This is LAN-only HTTP. A VPN, Docker, WSL, or Tailscale adapter can win address
+  auto-detection; use the **Network address** dropdown or set
+  `STOW_PUBLIC_HOST` to pin the right one.
+- Remote access over Tailscale/HTTPS is deliberately deferred. Stow is not
+  intended to be exposed to the public internet.
+
+For Docker, the default Compose file publishes the port on `127.0.0.1`, so phones
+cannot reach it. To opt in, set a long `STOW_TOKEN`, map `8080:8080`, and restart:
+
+```yaml
+services:
+  stow:
+    ports:
+      - "8080:8080"
+    environment:
+      STOW_TOKEN: ${STOW_TOKEN:?set a long random token}
+```
+
+Then open `http://127.0.0.1:8080/?token=<token>` on the host and use the **Phone**
+panel. See [Packaging](docs/04-packaging.md) for the full walkthrough.
+
+### Screenshots
+
+| Phone pairing | Playlist selection |
+|:---:|:---:|
+| ![Pairing dialog with a QR code, address, and network selector](docs/assets/stow-pairing.png) | ![Playlist contact sheet with three videos selected](docs/assets/stow-playlist.png) |
+
+<p align="center">
+  <img src="docs/assets/stow-mobile.png" width="360" alt="Stow on a phone: paste a link, pick a quality, and download">
+  <br>
+  <sub>The same UI on a phone, with host-only controls removed.</sub>
+</p>
+
+## How it works
+
+Stow is a Flask app with a deliberately boring architecture: a single process, a
+SQLite queue, and one background worker. That is enough for a personal archive,
+and it keeps the operational surface small.
+
+```text
+Browser (Jinja + vanilla ES modules)
+        │  JSON API
+        ▼
+Flask  ──►  JobService  ──►  SQLite queue
+        │                        │
+        │                        ▼
+        └──►  LibraryService  ◄── Worker  ──►  yt-dlp + ffmpeg
+                                     │
+                                     ▼
+                             Downloads + file store
+```
+
+- **Domain logic is pure.** URL classification, quality presets, progress
+  aggregation, and the job state machine have no I/O and are unit-tested
+  directly.
+- **External tools sit behind ports.** `Downloader`, `JobRepository`, `FileStore`,
+  `Clock`, and `DiskInfo` are protocols. Tests use a deterministic fake
+  downloader; production uses yt-dlp. The same API paths drive both.
+- **The queue is durable.** Jobs survive restarts, interrupted downloads are
+  marked failed and can be retried, and progress writes are throttled so SQLite
+  is not hammered.
+- **Paths are treated as hostile.** Uploaded titles never become raw paths. Every
+  file access is resolved and checked against the downloads root.
+- **The frontend has no build step.** Small ES modules, templates in the HTML,
+  CSS custom properties, and no framework. It is easy to read and quick to load.
+
+More detail: [Architecture](docs/02-architecture.md) and
+[Decisions](docs/07-decisions.md).
+
+## Security and privacy
+
+- **Loopback by default.** Stow binds `127.0.0.1` unless you explicitly enable
+  LAN mode. Docker publishes on `127.0.0.1` by default.
+- **A token is mandatory off-loopback.** The app refuses to start on a
+  non-loopback address without `STOW_TOKEN`.
+- **Phone pairing is short-lived.** Codes are ~144-bit, single-use, expire after
+  10 minutes, and are compared in constant time. The phone receives an
+  `HttpOnly`, `SameSite=Lax` cookie, not a token in the URL.
+- **Only the host can change access.** Enable/disable routes accept loopback
+  requests only; turning access off rotates the token and revokes paired phones.
+- **YouTube-only URL handling.** The URL validator accepts an explicit host
+  allowlist and rejects credentials, ports, Unicode lookalikes, and IP literals.
+  `STOW_ALLOW_ANY_URL` is reserved and inactive.
+- **Defensive web defaults.** No CORS, a strict CSP, `no-store` on pairing
+  responses, safe error envelopes, and no telemetry.
+
+The full threat model, residual risks, and test mapping are in the
+[Security review](docs/10-security-review.md). The short version: treat phone
+access as a trusted-home-network feature, not as internet-facing security.
+
+## Quality
+
+Every push runs formatting, linting, type checking, the backend suite, browser
+flows, and an accessibility scan.
+
+```bash
+make check          # ruff format --check, ruff check, mypy, pytest
+make ui-install     # once: install Chromium for Playwright
+make ui             # browser flows + axe
+```
+
+At v0.2.0 the suite is 416 backend tests plus 17 Playwright/axe UI tests, with
+91.9% statement coverage. The tests avoid real YouTube: the downloader is a
+port, the fake is deterministic, and the browser tests run against a real Stow
+process.
+
+The UI is checked in light and dark mode, at desktop and phone widths, with
+keyboard navigation and `axe` serious/critical rules. Packaging is exercised by
+a Docker build and a standalone smoke test in CI.
+
+## Documentation
 
 | Doc | Contents |
 |---|---|
@@ -34,94 +250,28 @@ A local-first web UI for the YouTube Playlist CLI downloader.
 | [API](docs/08-api.md) | Endpoints, schemas, errors |
 | [UI flows](docs/09-ui-flows.md) | Screens, states, copy, interactions |
 | [Security review](docs/10-security-review.md) | Threat model, controls, residual risks |
-| [Troubleshooting](docs/11-troubleshooting.md) | Common install and download problems |
+| [Troubleshooting](docs/11-troubleshooting.md) | Install, download, and phone-connection help |
 | [Privacy and terms](docs/12-privacy-and-terms.md) | Data flow, network calls, responsible use |
 | [Release checklist](docs/13-release-checklist.md) | Quality gates and manual QA matrix |
-| [Changelog](CHANGELOG.md) | User-facing changes |
 
-## Run with Docker
+## Known limitations
 
-Docker is the recommended path for a normal install.
+- **No cookies / sign-in.** Private, members-only, and many age-restricted videos
+  fail with a clear error. Cookie upload is a future feature.
+- **M4A audio only.** MP3 is shown as “coming soon” rather than silently doing
+  something else.
+- **No auto-update.** YouTube changes break downloaders; update Stow (or its
+  yt-dlp dependency) when that happens.
+- **Unsigned binaries.** SmartScreen and Gatekeeper warnings are expected.
+- **Phone access is plain HTTP on the LAN.** Use it on a trusted network. HTTPS
+  and Tailscale are deferred.
+- **One process, one worker by default.** Fine for a personal archive, not a
+  multi-tenant service.
 
-```bash
-cp .env.example .env        # optional; edit the port or UID/GID
-docker compose up -d --build
-```
+## License
 
-Open `http://127.0.0.1:8080`. Downloads appear in `./downloads`; the SQLite
-database, logs, and download archives live in `./data`.
+MIT. See [LICENSE](LICENSE).
 
-Double-click helpers are included:
-
-- `start-windows.bat`
-- `start-mac.command`
-- `start-linux.sh`
-
-The compose port is published on `127.0.0.1` only. To use Stow from another
-device on your LAN, change the mapping to `8080:8080` **and** set `STOW_TOKEN`
-in `.env` first. The container binds `0.0.0.0` internally only because Docker
-needs that to forward the published port.
-
-The container starts briefly as root to fix ownership of the bind-mounted
-`data/` and `downloads/` folders, then runs the app as `STOW_UID:STOW_GID`
-(`1000:1000` by default). It includes ffmpeg and runs as a non-root process.
-
-Data and downloads survive updates:
-
-```bash
-docker compose pull
-docker compose up -d
-```
-
-If downloads suddenly stop working after YouTube changes something, update
-Stow first; it ships a current yt-dlp.
-
-## Run standalone (no Docker)
-
-Download the release archive for your platform, extract it, and double-click
-`Stow.exe` (Windows) or `Stow` / `Stow.app` (macOS/Linux). Stow starts on the
-first free port in `8080-8090` and opens your browser. No Python or Docker is
-required.
-
-Unsigned-build notes:
-
-- **Windows:** SmartScreen → More info → Run anyway.
-- **macOS:** right-click `Stow.app` → Open, or run
-  `xattr -dr com.apple.quarantine Stow.app`.
-- **Linux:** `chmod +x Stow && ./Stow`.
-
-Build a standalone binary locally:
-
-```bash
-python -m pip install -e ".[build]"
-python scripts/fetch_ffmpeg.py
-STOW_BUNDLED_FFMPEG=vendor/ffmpeg pyinstaller --clean --noconfirm stow.spec
-python scripts/smoke_standalone.py dist/Stow
-```
-
-The GitHub `Standalone` workflow builds Windows x64, macOS arm64/x64, and
-Linux x64 archives with ffmpeg included and attaches them to `v*` releases.
-
-## Run locally
-
-```bash
-make install
-.venv/bin/stow serve
-# or, with the deterministic fake engine (no network):
-STOW_FAKE=1 .venv/bin/stow serve
-```
-
-Then open `http://127.0.0.1:8080`. Paste a video or playlist link, choose a quality,
-and download. Files go to the configured downloads folder; job state lives in SQLite.
-
-The API supports resolve, job create/list/cancel/retry/delete, settings, and library
-download/remove. The UI is same-origin and uses no build step.
-
-UI tests use Playwright:
-
-```bash
-make ui-install   # once: downloads Chromium
-make ui
-```
-
-Next: hardening, accessibility, security review, and the v0.1.0 release checklist (Milestone 8).
+Stow is an independent project and is not affiliated with YouTube or Google.
+Download only content you have the rights to keep. See
+[Privacy and terms](docs/12-privacy-and-terms.md).

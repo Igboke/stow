@@ -52,7 +52,7 @@ if sys.platform == "darwin":
         bundle_identifier="com.stow.video",
         info_plist={
             "CFBundleDisplayName": "Stow",
-            "CFBundleShortVersionString": "0.1.0",
+            "CFBundleShortVersionString": "0.2.0",
             "NSHighResolutionCapable": True,
         },
     )

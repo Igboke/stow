@@ -60,6 +60,7 @@ Local-first solves all of it: free, private, residential IP, unlimited disk, and
 | Queue | Sequential jobs, persistent across restarts, retry failed jobs |
 | Library | List files, size, date, download again, delete, copy folder path |
 | Packaging | Docker image + compose; standalone Windows/macOS/Linux build |
+| Phone | QR pairing on the same Wi-Fi; no app, no account, no typing; revocable access |
 | UI | Responsive, keyboard accessible, light/dark, no external CDN |
 | Safety | YouTube host allowlist, path traversal protection, loopback bind by default |
 
@@ -75,7 +76,7 @@ Local-first solves all of it: free, private, residential IP, unlimited disk, and
 - Scheduled/queued downloads at a set time.
 - Non-YouTube sites via an explicit “allow any URL” advanced mode.
 - In-app update check for yt-dlp/releases.
-- Optional LAN token/QR for phone access.
+- Tailscale/HTTPS remote access for phone pairing.
 
 ### Never (for this product)
 

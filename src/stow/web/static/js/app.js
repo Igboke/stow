@@ -3,6 +3,7 @@ import { $, focusHeading, isTypingTarget, show } from "./dom.js";
 import { formatBytes } from "./format.js";
 import { renderLibrary } from "./library.js";
 import { renderMedia } from "./media.js";
+import { initPairing } from "./pairing.js";
 import { renderQueue } from "./queue.js";
 import { initTheme } from "./theme.js";
 import { showToast } from "./toast.js";
@@ -483,6 +484,7 @@ function init() {
   initTheme();
   tokenFromUrl();
   wireEvents();
+  initPairing();
   void bootstrap();
 }
 

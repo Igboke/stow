@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ipaddress
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -66,6 +67,38 @@ def parse_int(value: str | None, *, default: int, name: str, minimum: int, maxim
     return parsed
 
 
+_HOSTNAME = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$")
+
+
+def normalize_public_host(value: str | None) -> str | None:
+    """Validate the address the phone should use to reach this Stow.
+
+    Accepts an IPv4 address or a DNS name. Rejects schemes, ports, paths, and
+    anything that could be spliced into a URL as more than a hostname.
+    """
+    if value is None:
+        return None
+    host = value.strip()
+    if not host:
+        return None
+    if "://" in host or any(char in host for char in "/?#\\@"):
+        raise ConfigError(
+            "STOW_PUBLIC_HOST must be a hostname or IP address, without a scheme or path."
+        )
+    try:
+        return str(ipaddress.IPv4Address(host))
+    except ValueError:
+        pass
+    if ":" in host:
+        raise ConfigError("STOW_PUBLIC_HOST must be an IPv4 address or a DNS name.")
+    if len(host) > 253 or not _HOSTNAME.fullmatch(host):
+        raise ConfigError("STOW_PUBLIC_HOST isn't a valid hostname or IPv4 address.")
+    labels = host.split(".")
+    if any(not label or len(label) > 63 or label[0] == "-" or label[-1] == "-" for label in labels):
+        raise ConfigError("STOW_PUBLIC_HOST isn't a valid hostname or IPv4 address.")
+    return host.lower()
+
+
 def is_loopback(host: str) -> bool:
     """True for addresses that only accept local connections."""
     normalized = host.strip().lower()
@@ -95,6 +128,7 @@ class Config:
     data_dir: Path = field(default_factory=default_data_dir)
     download_dir: Path = field(default_factory=default_download_dir)
     token: str | None = None
+    public_host: str | None = None
     max_jobs: int = DEFAULT_MAX_JOBS
     allow_any_url: bool = False
     allow_unauthenticated_bind: bool = False
@@ -111,6 +145,7 @@ class Config:
         object.__setattr__(self, "download_dir", Path(self.download_dir).expanduser())
         token = self.token.strip() if self.token else None
         object.__setattr__(self, "token", token)
+        object.__setattr__(self, "public_host", normalize_public_host(self.public_host))
         object.__setattr__(self, "log_level", normalize_level(self.log_level))
 
         if not 0 <= self.port <= 65535:
@@ -145,6 +180,7 @@ class Config:
             data_dir=Path(data_dir) if data_dir else default_data_dir(),
             download_dir=Path(download_dir) if download_dir else default_download_dir(),
             token=_env(source, "STOW_TOKEN"),
+            public_host=_env(source, "STOW_PUBLIC_HOST"),
             max_jobs=parse_int(
                 _env(source, "STOW_MAX_JOBS"),
                 default=DEFAULT_MAX_JOBS,

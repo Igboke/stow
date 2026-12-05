@@ -7,7 +7,9 @@
 - [x] `mypy`
 - [x] `pytest --cov=stow` (coverage ≥ 85%)
 - [x] Playwright UI flows (`pytest -m ui`)
-- [x] axe serious/critical scan on idle, video, queue, library, playlist
+- [x] axe serious/critical scan on idle, video, queue, library, playlist, pairing dialog
+- [x] Pairing unit/integration tests: single-use code, expiry, cookie auth,
+      loopback-only toggles, desktop rebind/rollback, `STOW_PUBLIC_HOST`
 - [x] `docker compose config`
 - [x] Docker image builds (linux/amd64) and runs with `STOW_FAKE=1`
 - [x] Docker healthcheck path returns healthy
@@ -42,7 +44,7 @@ YouTube and the connection.
 - [x] Privacy and terms note
 - [x] Troubleshooting guide
 - [x] Docker and standalone GitHub workflows present
-- [ ] Screenshots refreshed for the release notes
+- [x] Screenshots refreshed for the release notes
 
 ## Manual QA matrix
 
@@ -58,6 +60,9 @@ Sign off on real hardware/browser combinations before tagging. At minimum:
 | Linux x64 standalone | [x] | [x] | [ ] | [x] | [x] | [x] | fake smoke + bundled ffmpeg; real download checked in Docker |
 | Firefox (desktop) | — | [ ] | [ ] | [ ] | [ ] | [ ] | manual pass |
 | Safari (desktop) | — | [ ] | [ ] | [ ] | [ ] | [ ] | manual pass |
+| iPhone Safari + Windows standalone | — | [ ] | [ ] | [ ] | [ ] | [ ] | QR pair, firewall prompt, download, forget device |
+| Android Chrome + Windows standalone | — | [ ] | [ ] | [ ] | [ ] | [ ] | QR pair, download, lock/unlock phone |
+| iPhone Safari + Linux/Docker | — | [ ] | [ ] | [ ] | [ ] | [ ] | LAN mapping + `STOW_TOKEN` |
 
 Also verify:
 
@@ -67,8 +72,15 @@ Also verify:
 - [ ] Reduced-motion mode has no entrance transforms
 - [ ] 200% zoom at 1280 px without horizontal scroll
 - [ ] Token mode: wrong token rejected, correct token unlocks, direct file link works
+- [ ] Phone: scan QR, land in Stow with no typing, download a video, reopen later without re-pairing
+- [ ] Phone: **Forget this device** returns to the token gate; a fresh QR works
+- [ ] Phone: wrong/expired/reused code shows the friendly 410 page
+- [ ] Phone access off: no LAN listener; **Turn off phone access** returns to loopback and old QR fails
+- [ ] Phone access persists across a standalone restart; the computer browser opens authenticated
+- [ ] Windows firewall: allow on private networks; guest Wi-Fi failure is explained
+- [ ] Dialog at 375 px and 1440 px: no horizontal scroll, QR scannable
 - [ ] Downloads folder path matches the footer
-- [ ] A non-technical tester can complete the first-run flow unaided
+- [ ] A non-technical tester can complete the first-run flow unaided, including phone pairing
 
 ## Release commands
 

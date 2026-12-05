@@ -60,6 +60,7 @@ class ErrorCode(StrEnum):
     INVALID_PLAYLIST_ITEMS = "invalid_playlist_items"
     INVALID_PATH = "invalid_path"
     UNAUTHORIZED = "unauthorized"
+    PAIRING_UNAVAILABLE = "pairing_unavailable"
     NOT_FOUND = "not_found"
     CONFLICT = "conflict"
     PAYLOAD_TOO_LARGE = "payload_too_large"

@@ -4,6 +4,7 @@ from pathlib import Path
 
 from flask import Flask
 
+from stow import __version__
 from stow.config import Config
 from stow.infra.fake_downloader import FakeDownloader
 from stow.web.app import create_app
@@ -22,7 +23,7 @@ def test_health(client) -> None:
     data = response.get_json()
     assert data["status"] == "ok"
     assert data["app"] == "stow"
-    assert data["version"] == "0.1.0"
+    assert data["version"] == __version__
     assert data["ytdlp"] == "fake-2026.01.01"
     assert data["ffmpeg"] is True
     assert data["worker"] is False

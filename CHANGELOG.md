@@ -1,6 +1,51 @@
 # Changelog
 
-## 0.1.0 — unreleased
+## 0.2.0 — unreleased
+
+Phone access, without an app, an account, or typing an IP address.
+
+### Added
+
+- **Connect your phone.** A header button opens a pairing panel with a
+  single-use QR code, LAN address, expiry, and a network-address picker.
+- The standalone app can turn phone access on/off live: it rebinds Waitress to
+  the LAN (or back to loopback), persists the choice in `data/desktop.json`,
+  restores it on restart, and rolls back safely if the port cannot be rebound.
+- Phone clients receive an `HttpOnly`/`SameSite=Lax` auth cookie, so the token
+  never appears in the phone's address bar and downloads just work.
+- `stow serve --lan` for source/CLI users; Docker/LAN instructions in the
+  packaging guide.
+- `STOW_PUBLIC_HOST` to pin the address shown in the QR when a VPN or container
+  adapter wins auto-detection.
+- LAN address detection (default route + hostname records) with Docker,
+  VirtualBox, link-local, and public addresses filtered out.
+- Friendly `/pair/<code>` success/expiry page, phone-specific controls, and
+  Windows-firewall/guest-Wi-Fi troubleshooting.
+
+### Changed
+
+- Version is now 0.2.0.
+- The token guard accepts the pairing cookie in addition to the header and
+  query parameter.
+- The standalone launch URL is authenticated automatically and logs redact the
+  query string.
+
+### Security
+
+- Pairing codes are ~144-bit, single-use, and expire after 10 minutes.
+- Only the computer can enable or disable phone access; paired phones cannot.
+- Turning phone access off rotates the token and revokes paired devices.
+- `STOW_PUBLIC_HOST` is validated as a hostname or IPv4 literal.
+
+### Known limitations
+
+- Phone access is plain HTTP on the LAN; use a trusted home network. Tailscale
+  and HTTPS remote access are deferred.
+- No cookie upload, so private/members-only and many age-restricted videos fail.
+- Audio output is M4A only.
+- No auto-update. Update Stow when YouTube changes break downloads.
+
+## 0.1.0 — 2026-12-05
 
 The first local-first release.
 

@@ -176,11 +176,17 @@ docker compose up -d
     at it automatically.
 - Startup:
   1. Resolve data/download dirs (`platformdirs`).
-  2. Pick a port in `8080-8090` that is free (or honor an explicit `STOW_PORT`).
-  3. Start Waitress on a background thread and start the worker.
-  4. Wait for `/api/health`.
-  5. Open the default browser.
-  6. Keep the main thread alive; handle Ctrl+C / window close.
+  2. Load `data/desktop.json`; if phone access was enabled, restore the
+     `0.0.0.0` bind and its token. Explicit `STOW_HOST`/`STOW_TOKEN` values
+     override the saved choice.
+  3. Pick a port in `8080-8090` that is free (or honor an explicit `STOW_PORT`).
+  4. Start Waitress on a background thread and start the worker.
+  5. Wait for `/api/health`.
+  6. Open the default browser, already authenticated when a token is active.
+  7. Keep the main thread alive; handle Ctrl+C / window close.
+- Live toggle: `DesktopRuntime` owns the Waitress server so the phone-access
+  switch can stop and rebind without restarting the process. A failed rebind
+  rolls back to the previous mode and reports it in the dialog.
 - Single instance:
   - If a port in range responds to `/api/health` with `app: stow`, open that URL instead of starting a second server.
   - If all ports are occupied by other apps, show a dialog with the error.
@@ -191,6 +197,68 @@ docker compose up -d
 - Windows: SmartScreen may warn. README: More info → Run anyway. Publish SHA256.
 - Linux: tar.gz containing the binary + README.
 
+### Phone access (standalone)
+
+Phone access is built into the standalone app; the friend never types an IP
+address or a token.
+
+1. The friend opens Stow and clicks **Phone** in the header.
+2. If access is off, click **Turn on phone access**. Stow generates an access
+   token, saves it in `data/desktop.json`, and rebinds the local server to
+   `0.0.0.0`.
+3. A QR code appears. The friend scans it with the phone camera and lands in
+   Stow on the same Wi-Fi.
+4. The choice survives restarts. **Turn off phone access** returns Stow to
+   loopback-only and revokes every paired phone; the next enable creates a new
+   token.
+
+Notes:
+
+- Windows may show a Defender Firewall prompt the first time. Allow Stow on
+  **private networks** only.
+- The computer must stay awake while the phone is downloading. Stow keeps
+  running when the browser tab is closed.
+- If the computer has several adapters (VPN, Docker, WSL, Tailscale), the
+  pairing panel lists candidate addresses. Set `STOW_PUBLIC_HOST` to pin the
+  address the phone should use.
+- Pairing codes are single-use and expire after 10 minutes. **New code**
+  invalidates the previous one immediately.
+- The phone gets an `HttpOnly`, `SameSite=Lax` cookie. It does not receive the
+  token in a URL.
+- This is LAN-only. Tailscale/remote access is intentionally deferred.
+
+### Phone access (Docker)
+
+The default Compose file publishes the port on `127.0.0.1`, so phones cannot
+reach it. To expose Stow on the LAN, set a token and publish the port:
+
+```yaml
+services:
+  stow:
+    ports:
+      - "8080:8080"
+    environment:
+      STOW_TOKEN: ${STOW_TOKEN:?set a long random token}
+      # Optional: pin the address shown in the pairing QR.
+      STOW_PUBLIC_HOST: ${STOW_PUBLIC_HOST:-}
+```
+
+Then open Stow on the host at `http://127.0.0.1:8080/?token=<token>`, open the
+**Phone** panel, and scan the QR. `STOW_ALLOW_UNAUTHENTICATED_BIND=1` remains
+required only because the container binds `0.0.0.0` internally; never publish a
+LAN port without `STOW_TOKEN`.
+
+### Phone access (CLI)
+
+For developers running from source:
+
+```bash
+stow serve --lan
+```
+
+`--lan` binds `0.0.0.0`, generates a token if `STOW_TOKEN` is unset, and prints
+the local token URL. The **Phone** panel shows the pairing QR.
+
 ### Data locations
 
 | OS | Data | Downloads |
@@ -199,7 +267,7 @@ docker compose up -d
 | macOS | `~/Library/Application Support/Stow` | `~/Downloads/Stow` |
 | Linux | `~/.local/share/stow` | `~/Downloads/Stow` |
 
-Override with `STOW_DATA_DIR` / `STOW_DOWNLOAD_DIR`. The UI shows the active paths in the library footer.
+Override with `STOW_DATA_DIR` / `STOW_DOWNLOAD_DIR`. The UI shows the active paths in the library footer. `data/desktop.json` stores the phone-access choice and token; it is written atomically with `0600` permissions where supported.
 
 ### ffmpeg bundling
 

@@ -16,6 +16,9 @@ from stow.web.api import bp as api_bp
 from stow.web.errors import install_error_handlers
 from stow.web.headers import install_security_headers
 from stow.web.pages import bp as pages_bp
+from stow.web.pairing import PairingManager
+from stow.web.pairing import api_bp as pairing_api_bp
+from stow.web.pairing import page_bp as pairing_page_bp
 from stow.web.security import install_token_guard
 
 MAX_BODY_BYTES = 64 * 1024
@@ -75,9 +78,12 @@ def create_app(
     app.extensions["stow_file_store"] = file_store
     app.extensions["stow_jobs"] = jobs
     app.extensions["stow_worker"] = worker
+    app.extensions["stow_pairing"] = PairingManager()
 
     app.register_blueprint(pages_bp)
     app.register_blueprint(api_bp)
+    app.register_blueprint(pairing_page_bp)
+    app.register_blueprint(pairing_api_bp)
     install_security_headers(app)
     install_error_handlers(app)
     install_token_guard(app)

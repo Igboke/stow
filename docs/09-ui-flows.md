@@ -257,11 +257,51 @@ A future settings drawer can add cookies upload, max concurrent jobs, and update
 
 ---
 
+## Flow 9 — Connect a phone
+
+The **Phone** button sits in the header next to the disk indicator. It opens a
+native `<dialog>`; the main page is unchanged underneath.
+
+### Off state
+
+- Lede: “Stow is desktop-only right now.”
+- Note explains that restarting with phone access enables a pairing code.
+- Managed standalone builds show **Turn on phone access**; Docker/CLI show the
+  command (`stow serve --lan`) with **Copy command**.
+- Footer: “Your phone must be on the same Wi-Fi. Stow keeps running on this
+  computer.”
+
+Turning access on rebinds the server without restarting, then switches the
+dialog to the on state. A failure shows the safe error and rolls back.
+
+### On state
+
+- QR code in a white frame, `alt="QR code to open Stow on your phone"`.
+- Lede: “Point your phone camera at the code.”
+- Expiry: “Same Wi-Fi as this computer. The code expires in N minutes.”
+- Read-only address + **Copy**.
+- If several LAN addresses exist: a **Network address** select; changing it
+  regenerates the QR.
+- Actions: **New code**, **Turn off phone access** (two-step confirm), and
+  **Forget this device** on the phone.
+- Help disclosure covers guest Wi-Fi, Windows firewall, hotspots, and sleep.
+- The dialog polls/refreshes when the code expires; **New code** invalidates the
+  old QR immediately.
+- The dialog has `aria-labelledby`, closes on Escape/backdrop, and returns focus
+  to the Phone button.
+
+A phone never sees the Phone button or the off/on controls. If its cookie is
+cleared, it shows the normal token gate; scanning a fresh QR is the intended
+recovery.
+
+---
+
 ## Header and page chrome
 
 - Sticky header with a 1px bottom rule.
 - Wordmark “Stow” (Bricolage 24px) + “local video archive” (Plex Mono 11px, muted).
-- Right: disk free (mono, updates on load/completion), theme toggle (sun/moon, `aria-pressed`).
+- Right: disk free (mono, updates on load/completion), **Phone**, theme toggle
+  (sun/moon, `aria-pressed`). The Phone label collapses to its icon below 768px.
 - No navigation tabs. The page is the app.
 - Footer: “Runs on this computer. Nothing is uploaded.” + version + yt-dlp version + saving path.
 
@@ -325,6 +365,13 @@ No confetti, no bouncing, no looping shimmer.
 | `intake.placeholder` | https://youtube.com/watch?v=… |
 | `intake.fetch` | Fetch |
 | `intake.fetching` | Reading… |
+| `pairing.button` | Phone |
+| `pairing.title` | Connect your phone |
+| `pairing.off` | Stow is desktop-only right now. |
+| `pairing.enable` | Turn on phone access |
+| `pairing.on` | Point your phone camera at the code. |
+| `pairing.expired` | That pairing link has expired. |
+| `pairing.help` | Phone can’t connect? |
 | `intake.invalid` | That link isn’t a YouTube video or playlist. |
 | `intake.invalidHint` | Paste a watch, share, or playlist link. |
 | `media.videoTab` | Video |

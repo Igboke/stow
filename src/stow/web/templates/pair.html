@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f1f2ed">
+  <meta name="robots" content="noindex">
+  <title>Pair a phone — Stow</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+  <main class="pair-page">
+    <a class="wordmark" href="/">
+      <span class="wordmark-name">Stow</span>
+      <span class="wordmark-tag">local video archive</span>
+    </a>
+    <section class="token-card pair-card">
+      <p class="local-note"><span class="local-dot" aria-hidden="true"></span> Phone access</p>
+      {% if reason == "expired" %}
+        <h1>That pairing link has expired.</h1>
+        <p>Open Stow on the computer and choose <strong>Connect phone</strong> to show a fresh code.</p>
+      {% else %}
+        <h1>Phone access isn’t available.</h1>
+        <p>Open Stow on the computer, choose <strong>Connect phone</strong>, and turn on phone access first.</p>
+      {% endif %}
+      <p class="pair-foot">This link only works on the same Wi-Fi as the computer running Stow.</p>
+    </section>
+  </main>
+</body>
+</html>

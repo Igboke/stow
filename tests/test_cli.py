@@ -46,6 +46,46 @@ def test_serve_command_builds_config(
     assert calls[0].data_dir == tmp_path / "data"
 
 
+def test_serve_lan_generates_a_token(
+    monkeypatch: pytest.MonkeyPatch, tmp_path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import stow.web.serve as serve_module
+
+    calls = []
+    monkeypatch.setattr(serve_module, "serve", lambda config: calls.append(config))
+    monkeypatch.setenv("STOW_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("STOW_DOWNLOAD_DIR", str(tmp_path / "downloads"))
+    monkeypatch.delenv("STOW_HOST", raising=False)
+    monkeypatch.delenv("STOW_TOKEN", raising=False)
+    monkeypatch.delenv("STOW_ALLOW_UNAUTHENTICATED_BIND", raising=False)
+
+    assert main(["serve", "--lan", "--port", "9001"]) == 0
+    assert len(calls) == 1
+    config = calls[0]
+    assert config.host == "0.0.0.0"
+    assert config.token is not None
+    assert len(config.token) >= 32
+    out = capsys.readouterr().out
+    assert "phone access token" in out
+    assert config.token in out
+
+
+def test_serve_lan_keeps_an_explicit_token(
+    monkeypatch: pytest.MonkeyPatch, tmp_path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import stow.web.serve as serve_module
+
+    calls = []
+    monkeypatch.setattr(serve_module, "serve", lambda config: calls.append(config))
+    monkeypatch.setenv("STOW_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("STOW_DOWNLOAD_DIR", str(tmp_path / "downloads"))
+    monkeypatch.setenv("STOW_TOKEN", "my-own-token")
+
+    assert main(["serve", "--lan"]) == 0
+    assert calls[0].token == "my-own-token"
+    assert "my-own-token" not in capsys.readouterr().out
+
+
 def test_serve_command_reports_config_error(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

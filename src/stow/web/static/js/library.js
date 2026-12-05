@@ -1,4 +1,5 @@
 import { api } from "./api.js";
+import { copyText } from "./clipboard.js";
 import { cloneTemplate, clear, setText, show } from "./dom.js";
 import { formatBytes, formatDate, plural } from "./format.js";
 
@@ -10,26 +11,6 @@ function absolutePath(file, downloadsDir) {
   const root = downloadsDir.replace(/[\\/]$/, "");
   const relative = file.relative_path.replace(/[\\/]/g, separator);
   return `${root}${separator}${relative}`;
-}
-
-async function copyText(value) {
-  if (navigator.clipboard && window.isSecureContext) {
-    try {
-      await navigator.clipboard.writeText(value);
-      return;
-    } catch {
-      // Fall through to the selection-based copy path.
-    }
-  }
-  const field = document.createElement("textarea");
-  field.value = value;
-  field.setAttribute("readonly", "");
-  field.style.position = "fixed";
-  field.style.opacity = "0";
-  document.body.append(field);
-  field.select();
-  document.execCommand("copy");
-  field.remove();
 }
 
 export function renderLibrary(files, context) {
