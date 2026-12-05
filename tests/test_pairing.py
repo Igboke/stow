@@ -194,6 +194,38 @@ def test_pairing_status_reports_missing_network_address(
     assert "network address" in payload["error"]
 
 
+def test_pairing_status_has_no_warning_on_native_hosts(
+    tmp_path: Path, lan: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("stow.web.pairing.is_wsl", lambda: False)
+    app = build_app(tmp_path, host="0.0.0.0", token="secret")
+    payload = app.test_client().get("/api/pairing", headers={"X-Stow-Token": "secret"}).get_json()
+    assert payload["warning"] is None
+
+
+def test_pairing_status_warns_inside_wsl(
+    tmp_path: Path, lan: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("stow.web.pairing.is_wsl", lambda: True)
+    app = build_app(tmp_path, host="0.0.0.0", token="secret")
+    payload = app.test_client().get("/api/pairing", headers={"X-Stow-Token": "secret"}).get_json()
+    assert "WSL" in payload["warning"]
+
+
+def test_pairing_status_wsl_warning_is_suppressed_by_public_host(
+    tmp_path: Path, lan: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("stow.web.pairing.is_wsl", lambda: True)
+    app = build_app(
+        tmp_path,
+        host="0.0.0.0",
+        token="secret",
+        public_host="192.168.1.50",
+    )
+    payload = app.test_client().get("/api/pairing", headers={"X-Stow-Token": "secret"}).get_json()
+    assert payload["warning"] is None
+
+
 def test_pairing_host_can_be_chosen(tmp_path: Path, lan: None) -> None:
     app = build_app(tmp_path, host="0.0.0.0", token="secret")
     payload = (

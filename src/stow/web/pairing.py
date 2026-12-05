@@ -241,6 +241,25 @@ def is_container() -> bool:
     return Path("/.dockerenv").exists() or os.environ.get("STOW_CONTAINER") == "1"
 
 
+def is_wsl() -> bool:
+    """True when running inside the Windows Subsystem for Linux."""
+    for path in (Path("/proc/sys/kernel/osrelease"), Path("/proc/version")):
+        try:
+            if "microsoft" in path.read_text(encoding="utf-8", errors="ignore").lower():
+                return True
+        except OSError:
+            continue
+    return False
+
+
+WSL_WARNING = (
+    "Stow is running inside WSL. This address is on the WSL virtual network, so "
+    "phones usually can't reach it. Run Stow on Windows, enable WSL mirrored "
+    "networking, or forward port 8080 and set STOW_PUBLIC_HOST to the Windows "
+    "Wi-Fi address."
+)
+
+
 def set_auth_cookie(response: Response, token: str, *, secure: bool) -> None:
     response.set_cookie(
         COOKIE_NAME,
@@ -291,6 +310,7 @@ def _status_payload(requested_host: str | None = None) -> dict[str, object]:
         reason = None
 
     error = controller.last_error if controller is not None else None
+    warning = WSL_WARNING if is_wsl() and not config.public_host else None
     url: str | None = None
     qr: str | None = None
     if enabled and selected:
@@ -317,6 +337,7 @@ def _status_payload(requested_host: str | None = None) -> dict[str, object]:
         "this_device": bool(request.cookies.get(COOKIE_NAME)),
         "container": is_container(),
         "error": error,
+        "warning": warning,
     }
 
 
@@ -406,6 +427,7 @@ def redeem(code: str) -> ResponseReturnValue:
 
 __all__ = [
     "COOKIE_NAME",
+    "WSL_WARNING",
     "PairingCode",
     "PairingManager",
     "PhoneAccessController",
@@ -413,6 +435,7 @@ __all__ = [
     "clear_auth_cookie",
     "detect_lan_addresses",
     "is_container",
+    "is_wsl",
     "page_bp",
     "pair_url",
     "pairing_candidates",

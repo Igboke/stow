@@ -128,7 +128,10 @@ A few practical notes:
   Guest Wi-Fi networks often isolate devices and will not work.
 - This is LAN-only HTTP. A VPN, Docker, WSL, or Tailscale adapter can win address
   auto-detection; use the **Network address** dropdown or set
-  `STOW_PUBLIC_HOST` to pin the right one.
+  `STOW_PUBLIC_HOST` to pin the right one. Running inside WSL2 is a special case:
+  the QR points at WSL's virtual network, which a phone cannot reach. Run Stow on
+  Windows, enable WSL mirrored networking, or forward the port. See
+  [Troubleshooting](docs/11-troubleshooting.md).
 - Remote access over Tailscale/HTTPS is deliberately deferred. Stow is not
   intended to be exposed to the public internet.
 
@@ -227,8 +230,8 @@ make ui-install     # once: install Chromium for Playwright
 make ui             # browser flows + axe
 ```
 
-At v0.2.0 the suite is 416 backend tests plus 17 Playwright/axe UI tests, with
-91.9% statement coverage. The tests avoid real YouTube: the downloader is a
+At v0.2.0 the suite is 419 backend tests plus 17 Playwright/axe UI tests, with
+91.6% statement coverage. The tests avoid real YouTube: the downloader is a
 port, the fake is deterministic, and the browser tests run against a real Stow
 process.
 

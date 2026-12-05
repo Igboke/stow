@@ -135,6 +135,58 @@ Check, in order:
 **Turn off phone access** on the computer returns Stow to loopback and revokes
 paired phones immediately. The next enable creates a new token.
 
+### WSL2
+
+If you start Stow **inside WSL2**, the QR contains the WSL virtual-network
+address (usually `172.x.x.x`). Windows can reach that through localhost
+forwarding, but a phone on your Wi-Fi cannot. Windows and WSL are separate
+networks until you bridge them.
+
+Three options, best first:
+
+1. **Run Stow on Windows.** Use the standalone build or install Python on
+   Windows. This is the path the non-technical install uses, and it avoids all
+   WSL networking.
+2. **Use WSL mirrored networking.** Create `%UserProfile%\.wslconfig`:
+
+   ```ini
+   [wsl2]
+   networkingMode=mirrored
+   ```
+
+   Run `wsl --shutdown` in PowerShell, reopen WSL, and start Stow again. WSL
+   should now see the Windows Wi-Fi address. Allow Stow on private networks if
+   Windows Firewall asks.
+3. **Forward the port.** In an Administrator PowerShell:
+
+   ```powershell
+   $wslIp = (wsl hostname -I).Trim().Split()[0]
+   netsh interface portproxy add v4tov4 listenport=8080 listenaddress=0.0.0.0 connectport=8080 connectaddress=$wslIp
+   New-NetFirewallRule -DisplayName "Stow LAN 8080" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Private
+   ```
+
+   Find the Windows Wi-Fi address:
+
+   ```powershell
+   Get-NetIPAddress -AddressFamily IPv4 |
+     Where-Object { $_.InterfaceAlias -like "*Wi-Fi*" } |
+     Select-Object -ExpandProperty IPAddress
+   ```
+
+   Then start Stow with that address pinned:
+
+   ```bash
+   STOW_PUBLIC_HOST=192.168.1.23 .venv/bin/stow serve --lan
+   ```
+
+   The WSL IP changes after a restart; update the portproxy rule when it does.
+   To remove the rule:
+   `netsh interface portproxy delete v4tov4 listenport=8080 listenaddress=0.0.0.0`
+   and `Remove-NetFirewallRule -DisplayName "Stow LAN 8080"`.
+
+The Phone panel shows a WSL warning when it detects this situation. If
+`STOW_PUBLIC_HOST` is set, the warning is suppressed.
+
 ## Windows and macOS warnings
 
 - **Windows SmartScreen:** More info → Run anyway.

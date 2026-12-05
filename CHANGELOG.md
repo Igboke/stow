@@ -21,6 +21,9 @@ Phone access, without an app, an account, or typing an IP address.
   VirtualBox, link-local, and public addresses filtered out.
 - Friendly `/pair/<code>` success/expiry page, phone-specific controls, and
   Windows-firewall/guest-Wi-Fi troubleshooting.
+- WSL detection warns when the QR would point at a WSL virtual-network address,
+  with mirrored-networking and port-forwarding guidance.
+- Startup logs now include the actual bind address and detected LAN addresses.
 
 ### Changed
 

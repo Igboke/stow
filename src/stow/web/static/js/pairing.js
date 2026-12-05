@@ -94,6 +94,7 @@ function renderOff(status) {
   const command = node.querySelector("[data-command]");
   const commandText = node.querySelector("[data-command-text]");
   const error = node.querySelector("[data-error]");
+  const warning = node.querySelector("[data-warning]");
   const enable = node.querySelector('[data-action="enable"]');
 
   if (managed) {
@@ -121,6 +122,10 @@ function renderOff(status) {
     show(error, true);
     error.textContent = status.error;
   }
+  if (status.warning) {
+    show(warning, true);
+    warning.textContent = status.warning;
+  }
 
   els.body.replaceChildren(node);
 }
@@ -139,6 +144,7 @@ function renderOn(status) {
   const network = node.querySelector("[data-network]");
   const hosts = node.querySelector("[data-hosts]");
   const error = node.querySelector("[data-error]");
+  const warning = node.querySelector("[data-warning]");
   const expiry = node.querySelector("[data-expiry]");
   const disable = node.querySelector('[data-action="disable"]');
   const disconnect = node.querySelector('[data-action="disconnect"]');
@@ -162,6 +168,10 @@ function renderOn(status) {
   if (status.error) {
     show(error, true);
     error.textContent = status.error;
+  }
+  if (status.warning) {
+    show(warning, true);
+    warning.textContent = status.warning;
   }
   if (!status.managed || status.phone) {
     disable.hidden = true;

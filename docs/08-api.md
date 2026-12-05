@@ -60,7 +60,8 @@ for the QR (useful when several adapters are present).
   "phone": false,
   "this_device": true,
   "container": false,
-  "error": null
+  "error": null,
+  "warning": null
 }
 ```
 
@@ -73,6 +74,9 @@ for the QR (useful when several adapters are present).
 - `qr` — a self-contained SVG data URI (safe for the CSP `img-src data:` rule).
 - `error` — a user-safe explanation when no address could be found or a rebind
   failed.
+- `warning` — a user-safe configuration warning, currently when Stow detects it
+  is running inside WSL without `STOW_PUBLIC_HOST`. The UI shows it above the
+  actions.
 
 Responses send `Cache-Control: no-store` and `X-Robots-Tag: noindex`.
 

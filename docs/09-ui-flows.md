@@ -285,6 +285,9 @@ dialog to the on state. A failure shows the safe error and rolls back.
 - Actions: **New code**, **Turn off phone access** (two-step confirm), and
   **Forget this device** on the phone.
 - Help disclosure covers guest Wi-Fi, Windows firewall, hotspots, and sleep.
+- A WSL warning appears above the actions when the address is a WSL virtual
+  network address, with the mirrored-network/port-forward/`STOW_PUBLIC_HOST`
+  options in troubleshooting. Setting `STOW_PUBLIC_HOST` suppresses it.
 - The dialog polls/refreshes when the code expires; **New code** invalidates the
   old QR immediately.
 - The dialog has `aria-labelledby`, closes on Escape/backdrop, and returns focus

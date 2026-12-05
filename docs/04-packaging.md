@@ -225,6 +225,10 @@ Notes:
   invalidates the previous one immediately.
 - The phone gets an `HttpOnly`, `SameSite=Lax` cookie. It does not receive the
   token in a URL.
+- Running Stow inside WSL2 puts it on WSL's virtual network; the phone cannot
+  reach that address directly. Run Stow on Windows, enable WSL mirrored
+  networking, or forward the port and set `STOW_PUBLIC_HOST`. See
+  [`11-troubleshooting.md`](11-troubleshooting.md).
 - This is LAN-only. Tailscale/remote access is intentionally deferred.
 
 ### Phone access (Docker)

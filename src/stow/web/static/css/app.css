@@ -1536,6 +1536,15 @@ a {
   font-size: var(--text-sm);
 }
 
+.pair-warning {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--warn);
+  background: color-mix(in srgb, var(--warn) 8%, var(--surface));
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
 .pair-command {
   margin: 18px 0 0;
   padding: 14px 16px;
