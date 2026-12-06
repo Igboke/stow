@@ -1378,11 +1378,34 @@ a {
   margin: 0;
 }
 
+.footer-tools {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+}
+
 .footer-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
   font-family: var(--font-mono);
+}
+
+.update-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 10px;
+  font-size: var(--text-xs);
+}
+
+.update-status {
+  color: var(--ink-2);
+}
+
+.update-status a {
+  color: var(--ink);
 }
 
 /* Toast */
@@ -1890,6 +1913,15 @@ a {
   .site-footer {
     flex-direction: column;
     padding-bottom: 32px;
+  }
+
+  .footer-tools {
+    justify-items: start;
+    width: 100%;
+  }
+
+  .update-check {
+    justify-content: flex-start;
   }
 
   .toast-region {

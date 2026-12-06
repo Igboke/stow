@@ -28,6 +28,10 @@ class Downloader(Protocol):
         """Read metadata for a canonical URL without downloading anything."""
         ...
 
+    def resolve_any(self, url: str) -> VideoInfo | PlaylistInfo:
+        """Read metadata for a non-YouTube URL and infer its media kind."""
+        ...
+
     def download(
         self,
         request: DownloadRequest,

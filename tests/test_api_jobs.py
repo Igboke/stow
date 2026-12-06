@@ -122,6 +122,21 @@ def test_create_requires_worker_enabled(tmp_path: Path) -> None:
     assert response.get_json()["error"]["code"] == "worker_unavailable"
 
 
+def test_create_generic_job_when_enabled(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr("stow.domain.urls._resolve_host", lambda _host: ("93.184.216.34",))
+    config = Config(
+        data_dir=tmp_path / "data",
+        download_dir=tmp_path / "downloads",
+        allow_any_url=True,
+        log_level="WARNING",
+    )
+    app: Flask = create_app(config=config, downloader=FakeDownloader())
+    app.config.update(TESTING=True)
+    response = create_job(app.test_client(), url="https://vimeo.com/12345")
+    assert response.status_code == 202
+    assert response.get_json()["job"]["url"] == "https://vimeo.com/12345"
+
+
 def test_list_jobs_and_counts(client) -> None:
     first = create_job(client).get_json()["job"]
     second = create_job(client, url=PLAYLIST_URL, kind="playlist").get_json()["job"]

@@ -25,11 +25,13 @@ class JobService:
         control: JobControl | None = None,
         wake: Callable[[], None] | None = None,
         archive_dir: Path | None = None,
+        allow_any_url: bool = False,
     ) -> None:
         self._repository = repository
         self._control = control or JobControl()
         self._wake = wake or (lambda: None)
         self._archive_dir = archive_dir
+        self._allow_any_url = allow_any_url
 
     def create(
         self,
@@ -42,7 +44,7 @@ class JobService:
         playlist_items: str | None = None,
         options: DownloadOptions | None = None,
     ) -> Job:
-        parsed = classify_url(url)
+        parsed = classify_url(url, allow_any_url=self._allow_any_url)
         target = apply_mode(parsed, ResolveMode(kind.value))
 
         if quality is QualityPreset.CUSTOM:

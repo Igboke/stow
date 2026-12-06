@@ -102,9 +102,20 @@ tests/fixtures/
 | `https://127.0.0.1/...` | rejected |
 | `https://youtube.com.evil.com/...` | rejected |
 | `https://www.youtube.com:8443/...` | rejected (non-standard port) |
+| `https://vimeo.com/123` (default) | rejected |
+| `https://vimeo.com/123` (`STOW_ALLOW_ANY_URL=1`) | `UNKNOWN`, engine decides video/playlist |
+| `https://localhost/...`, `https://10.0.0.5/...`, `.local` | rejected even when enabled |
+| host resolving to a private address | rejected even when enabled |
 | empty / whitespace / non-string | rejected with a clear error |
 
 Also test Unicode/IDN homographs, uppercase hosts, trailing dots, and URLs with fragments.
+
+### Update checks (`services/updates.py`)
+
+- Numeric comparison handles `v0.3.0`, `0.3.0`, and date versions.
+- GitHub/PyPI payloads are reduced to safe version fields and links.
+- One provider failing returns `partial`; both failing returns `unavailable`.
+- The API endpoint never makes a request until called.
 
 ### Format presets (`domain/formats.py`)
 

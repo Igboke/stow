@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "stow-video"
-version = "0.2.0"
-description = "A local-first YouTube video and playlist downloader with a small web UI."
+version = "0.3.0"
+description = "A local-first video and playlist downloader with a small web UI."
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }
 authors = [{ name = "Daniel" }]
-keywords = ["youtube", "downloader", "yt-dlp", "local-first"]
+keywords = ["youtube", "video", "downloader", "yt-dlp", "local-first"]
 dependencies = [
   "flask>=3.1,<4",
   "pydantic>=2.10,<3",

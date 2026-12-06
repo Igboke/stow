@@ -54,12 +54,99 @@ function cacheElements() {
   els.savePathFooter = $("#save-path-footer");
   els.appVersion = $("#app-version");
   els.ytdlpVersion = $("#ytdlp-version");
+  els.urlLabel = $("#url-label");
+  els.intakeLede = $("#intake-lede");
+  els.urlHelper = $("#url-helper");
+  els.updateCheck = $("#update-check");
+  els.updateStatus = $("#update-status");
   els.tokenGate = $("#token-gate");
   els.tokenForm = $("#token-form");
   els.tokenInput = $("#token-input");
   els.tokenError = $("#token-error");
   els.queueHeading = $("#queue-heading");
   els.libraryHeading = $("#library-heading");
+}
+
+function updateIntakeCopy() {
+  const anyUrl = Boolean(state.settings?.allow_any_url);
+  if (els.urlLabel) {
+    els.urlLabel.textContent = anyUrl ? "Paste a video link" : "Paste a YouTube link";
+  }
+  if (els.url) {
+    els.url.placeholder = anyUrl
+      ? "https://youtube.com/watch?v=… or another supported site"
+      : "https://youtube.com/watch?v=…";
+  }
+  if (els.urlHelper) {
+    els.urlHelper.textContent = anyUrl
+      ? "YouTube or another supported site. Files stay on this computer."
+      : "A video, a playlist, or a share link. Files stay on this computer.";
+  }
+  if (els.intakeLede) {
+    els.intakeLede.textContent = anyUrl
+      ? "Paste a link from YouTube or another supported site. Files stay on this computer."
+      : "A video, a playlist, or a share link. Files stay on this computer.";
+  }
+}
+
+function updateStatusLine(label, result) {
+  if (!result) {
+    return null;
+  }
+  const line = document.createElement("span");
+  if (result.error) {
+    line.textContent = `${label}: ${result.error}`;
+    return line;
+  }
+  if (result.update_available) {
+    const link = document.createElement("a");
+    link.href = result.url;
+    link.target = "_blank";
+    link.rel = "noreferrer";
+    link.textContent = `${label} ${result.latest} available`;
+    line.append(link);
+    return line;
+  }
+  line.textContent = `${label} is up to date`;
+  return line;
+}
+
+function renderUpdateStatus(data) {
+  if (!els.updateStatus) {
+    return;
+  }
+  els.updateStatus.replaceChildren();
+  const lines = [
+    updateStatusLine("Stow", data?.stow),
+    updateStatusLine("yt-dlp", data?.ytdlp),
+  ].filter(Boolean);
+  lines.forEach((line, index) => {
+    if (index > 0) {
+      els.updateStatus.append(" · ");
+    }
+    els.updateStatus.append(line);
+  });
+}
+
+async function checkForUpdates() {
+  if (!els.updateCheck) {
+    return;
+  }
+  els.updateCheck.disabled = true;
+  els.updateCheck.textContent = "Checking…";
+  if (els.updateStatus) {
+    els.updateStatus.textContent = "";
+  }
+  try {
+    renderUpdateStatus(await api.checkUpdates());
+  } catch (error) {
+    if (els.updateStatus) {
+      els.updateStatus.textContent = error.message || "Couldn't check for updates.";
+    }
+  } finally {
+    els.updateCheck.disabled = false;
+    els.updateCheck.textContent = "Check for updates";
+  }
 }
 
 function setFetching(fetching) {
@@ -135,7 +222,11 @@ async function resolve({ mode = state.mode } = {}) {
   }
   const url = (els.url?.value || state.url || "").trim();
   if (!url) {
-    showResolveError("Paste a YouTube link first.", "A video, playlist, or share link.");
+    const anyUrl = Boolean(state.settings?.allow_any_url);
+    showResolveError(
+      anyUrl ? "Paste a video link first." : "Paste a YouTube link first.",
+      "A video, playlist, or share link.",
+    );
     els.url?.focus();
     return;
   }
@@ -237,6 +328,7 @@ async function loadSettings() {
   try {
     const settings = await api.settings();
     state.settings = settings;
+    updateIntakeCopy();
     updateBlockedState();
     setDiskFree(settings.disk?.free_bytes);
     if (els.ytdlpVersion) {
@@ -423,6 +515,10 @@ function wireEvents() {
 
   els.retry?.addEventListener("click", () => {
     void resolve();
+  });
+
+  els.updateCheck?.addEventListener("click", () => {
+    void checkForUpdates();
   });
 
   els.tokenForm?.addEventListener("submit", async (event) => {

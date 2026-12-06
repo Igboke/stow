@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#f1f2ed">
-  <meta name="description" content="Stow is a private, local-first YouTube video and playlist downloader.">
+  <meta name="description" content="Stow is a private, local-first video and playlist downloader.">
   <title>Stow — local video archive</title>
   <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
   <link rel="preload" href="{{ url_for('static', filename='fonts/bricolage-grotesque-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
@@ -42,11 +42,11 @@
     <section class="intake" aria-labelledby="intake-title">
       <p class="local-note"><span class="local-dot" aria-hidden="true"></span> Runs on this computer. Nothing is uploaded.</p>
       <h1 id="intake-title">Paste a link. <span class="accent">Keep the file.</span></h1>
-      <p class="lede">A video, a playlist, or a share link. Files stay on this computer.</p>
+      <p class="lede" id="intake-lede">A video, a playlist, or a share link. Files stay on this computer.</p>
 
       <form class="intake-form" id="resolve-form" novalidate>
         <div class="url-row">
-          <label class="sr-only" for="url">Paste a YouTube link</label>
+          <label class="sr-only" for="url" id="url-label">Paste a YouTube link</label>
           <div class="url-field">
             <svg class="url-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.2 1.1"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.2-1.1"/></svg>
             <input id="url" name="url" type="url" inputmode="url" autocomplete="off" spellcheck="false"
@@ -101,11 +101,17 @@
 
   <footer class="site-footer">
     <p>Runs on this computer. Nothing is uploaded.</p>
-    <p class="footer-meta">
-      <span>Stow <span class="mono" id="app-version">{{ version }}</span></span>
-      <span aria-hidden="true">·</span>
-      <span>yt-dlp <span class="mono" id="ytdlp-version">—</span></span>
-    </p>
+    <div class="footer-tools">
+      <p class="footer-meta">
+        <span>Stow <span class="mono" id="app-version">{{ version }}</span></span>
+        <span aria-hidden="true">·</span>
+        <span>yt-dlp <span class="mono" id="ytdlp-version">—</span></span>
+      </p>
+      <p class="update-check">
+        <button class="text-button" id="update-check" type="button">Check for updates</button>
+        <span class="update-status" id="update-status" role="status" aria-live="polite"></span>
+      </p>
+    </div>
   </footer>
 
   <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>

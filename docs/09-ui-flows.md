@@ -307,6 +307,8 @@ recovery.
   (sun/moon, `aria-pressed`). The Phone label collapses to its icon below 768px.
 - No navigation tabs. The page is the app.
 - Footer: “Runs on this computer. Nothing is uploaded.” + version + yt-dlp version + saving path.
+- Footer also has **Check for updates**; results appear inline and link to the
+  relevant release page. Nothing is installed automatically.
 
 ---
 
@@ -365,7 +367,9 @@ No confetti, no bouncing, no looping shimmer.
 | `app.tagline` | local video archive |
 | `intake.headline` | Paste a link. Keep the file. |
 | `intake.helper` | A video, a playlist, or a share link. Files stay on this computer. |
+| `intake.helperAny` | YouTube or another supported site. Files stay on this computer. |
 | `intake.placeholder` | https://youtube.com/watch?v=… |
+| `intake.placeholderAny` | https://youtube.com/watch?v=… or another supported site |
 | `intake.fetch` | Fetch |
 | `intake.fetching` | Reading… |
 | `pairing.button` | Phone |
@@ -376,6 +380,7 @@ No confetti, no bouncing, no looping shimmer.
 | `pairing.expired` | That pairing link has expired. |
 | `pairing.help` | Phone can’t connect? |
 | `intake.invalid` | That link isn’t a YouTube video or playlist. |
+| `intake.invalidAny` | That link isn’t a supported video page. |
 | `intake.invalidHint` | Paste a watch, share, or playlist link. |
 | `media.videoTab` | Video |
 | `media.playlistTab` | Playlist |
@@ -426,6 +431,10 @@ No confetti, no bouncing, no looping shimmer.
 | `error.ffmpeg` | Video merging is unavailable. Reinstall Stow. |
 | `error.generic` | The download failed. Check your connection and retry. |
 | `footer.local` | Runs on this computer. Nothing is uploaded. |
+| `footer.updateCheck` | Check for updates |
+| `footer.checking` | Checking… |
+| `footer.upToDate` | {name} is up to date |
+| `footer.updateAvailable` | {name} {version} available |
 
 ---
 

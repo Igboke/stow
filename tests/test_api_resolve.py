@@ -159,6 +159,47 @@ def test_resolve_maps_download_failure(client) -> None:
     assert response.get_json()["error"]["code"] == "download_failed"
 
 
+def any_url_client(tmp_path: Path, monkeypatch) -> Flask:
+    monkeypatch.setattr("stow.domain.urls._resolve_host", lambda _host: ("93.184.216.34",))
+    config = Config(
+        data_dir=tmp_path / "data",
+        download_dir=tmp_path / "downloads",
+        allow_any_url=True,
+        log_level="WARNING",
+    )
+    app: Flask = create_app(config=config, downloader=FakeDownloader())
+    app.config.update(TESTING=True)
+    return app
+
+
+def test_resolve_generic_video_when_enabled(tmp_path: Path, monkeypatch) -> None:
+    app = any_url_client(tmp_path, monkeypatch)
+    response = app.test_client().post("/api/resolve", json={"url": "https://vimeo.com/12345"})
+    assert response.status_code == 200
+    data = response.get_json()
+    assert data["kind"] == "video"
+    assert data["webpage_url"] == "https://vimeo.com/12345"
+    assert data["available_modes"] == ["video"]
+
+
+def test_resolve_generic_playlist_when_enabled(tmp_path: Path, monkeypatch) -> None:
+    app = any_url_client(tmp_path, monkeypatch)
+    response = app.test_client().post(
+        "/api/resolve",
+        json={"url": "https://vimeo.com/playlist/12345"},
+    )
+    assert response.status_code == 200
+    data = response.get_json()
+    assert data["kind"] == "playlist"
+    assert data["available_modes"] == ["playlist"]
+
+
+def test_settings_exposes_any_url_flag(tmp_path: Path, monkeypatch) -> None:
+    app = any_url_client(tmp_path, monkeypatch)
+    data = app.test_client().get("/api/settings").get_json()
+    assert data["allow_any_url"] is True
+
+
 def test_unknown_api_route_returns_json(client) -> None:
     response = client.get("/api/nope")
     assert response.status_code == 404

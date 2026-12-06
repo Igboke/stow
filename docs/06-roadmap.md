@@ -257,14 +257,35 @@ Pick based on real feedback, not speculation:
 - Drag-and-drop multiple URLs.
 - Tailscale/HTTPS remote access for phone pairing.
 - Cookie upload for private/age-restricted videos.
-- Non-YouTube sites via `STOW_ALLOW_ANY_URL`.
-- In-app update check.
 - AppImage / Homebrew tap / winget manifest.
 - Code signing (Windows/macOS).
 
 ---
 
-## Release checklist (v0.1.0)
+## M11 — Other sites and update checks (v0.3)
+
+**Status:** done.
+
+**Deliverables**
+
+- Opt-in `STOW_ALLOW_ANY_URL=1` for public yt-dlp sites.
+- Generic URL classification, engine-side video/playlist detection, and
+  private/loopback/link-local rejection with a DNS preflight.
+- On-demand `GET /api/updates` for Stow GitHub releases and yt-dlp PyPI
+  releases, with per-provider failure handling.
+- Footer **Check for updates** action and release links; no auto-install.
+- UI copy switches between YouTube-only and generic intake.
+- Tests and docs for both paths.
+
+**Acceptance**
+
+- Default behavior stays YouTube-only.
+- Generic URLs resolve and download through the same queue.
+- Update checks make no request until clicked and never install anything.
+
+---
+
+## Release checklist (v0.3.0)
 
 - [ ] Version bumped in `pyproject.toml` and `__init__.py`.
 - [ ] Changelog written (user-facing first).
@@ -276,4 +297,4 @@ Pick based on real feedback, not speculation:
 - [ ] README first-run tested on a clean Windows VM (or a friend’s machine).
 - [ ] Third-party notices included.
 - [ ] No secrets, no debug flags, no `STOW_FAKE` default.
-- [ ] Tag `v0.1.0`; GitHub Release published; GHCR image tagged.
+- [ ] Tag `v0.3.0`; GitHub Release published; GHCR image tagged.

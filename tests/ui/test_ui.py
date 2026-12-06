@@ -323,6 +323,59 @@ def test_axe_accessibility_states(checked_page: Page, stow_server) -> None:
     assert_accessible(checked_page)
 
 
+def test_generic_url_copy_when_enabled(checked_page: Page, stow_server) -> None:
+    server = stow_server(0.02, allow_any_url=True)
+    checked_page.goto(server.base_url, wait_until="networkidle")
+
+    expect(checked_page.locator("#url-label")).to_have_text("Paste a video link")
+    expect(checked_page.locator("#url-helper")).to_contain_text("another supported site")
+    expect(checked_page.locator("#url")).to_have_attribute(
+        "placeholder",
+        "https://youtube.com/watch?v=… or another supported site",
+    )
+
+
+def test_update_check_renders_release_links(checked_page: Page, stow_server) -> None:
+    server = stow_server(0.02)
+    checked_page.route(
+        "**/api/updates",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps(
+                {
+                    "status": "ok",
+                    "checked_at": "2026-12-06T12:00:00Z",
+                    "stow": {
+                        "current": "0.3.0",
+                        "latest": "v0.3.1",
+                        "update_available": True,
+                        "url": "https://github.com/Igboke/stow/releases/tag/v0.3.1",
+                        "error": None,
+                    },
+                    "ytdlp": {
+                        "current": "2026.12.01",
+                        "latest": "2026.12.01",
+                        "update_available": False,
+                        "url": "https://pypi.org/project/yt-dlp/",
+                        "error": None,
+                    },
+                }
+            ),
+        ),
+    )
+    checked_page.goto(server.base_url, wait_until="networkidle")
+    checked_page.locator("#update-check").click()
+
+    status = checked_page.locator("#update-status")
+    expect(status).to_contain_text("Stow v0.3.1 available")
+    expect(status).to_contain_text("yt-dlp is up to date")
+    expect(status.locator("a")).to_have_attribute(
+        "href",
+        "https://github.com/Igboke/stow/releases/tag/v0.3.1",
+    )
+
+
 def test_invalid_url_shows_inline_error(checked_page: Page, stow_server) -> None:
     server = stow_server(0.02)
     checked_page.goto(server.base_url, wait_until="networkidle")

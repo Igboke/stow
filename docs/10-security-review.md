@@ -1,7 +1,7 @@
 # 10 — Security review
 
-**Date:** 2026-12-05
-**Scope:** Stow v0.2 — Flask API, web UI, pairing, job worker, file store, Docker image, standalone entrypoint.
+**Date:** 2026-12-06
+**Scope:** Stow v0.3 — Flask API, web UI, pairing, job worker, file store, update checks, Docker image, standalone entrypoint.
 
 Stow is a local-first application. The default deployment is loopback-only on
 the user's own computer; Docker publishes only `127.0.0.1`. Phone access is an
@@ -14,15 +14,38 @@ API, unsafe filesystem writes, and accidental network exposure.
 ### URL and SSRF
 
 - `domain/urls.py` accepts only `http`/`https` URL forms for an explicit YouTube
-  host allowlist.
+  host allowlist by default.
 - Rejects credentials, non-default ports, Unicode lookalike hosts, IP literals,
   whitespace, and oversized URLs.
-- Canonicalizes to `https://www.youtube.com/...` before storing or passing to
-  yt-dlp.
+- Canonicalizes YouTube links to `https://www.youtube.com/...` before storing or
+  passing to yt-dlp.
 - `youtu.be`, watch, shorts, live, embed, and playlist forms are covered by tests.
-- `STOW_ALLOW_ANY_URL` exists in the config surface but is **reserved and not
-  active in v0.1.0**; passing a non-YouTube URL still fails with `invalid_url`.
-  This avoids an accidental SSRF surface.
+- `STOW_ALLOW_ANY_URL=1` is an explicit opt-in for other public yt-dlp sites. It
+  remains off by default. The generic path:
+  - rejects IP literals, `localhost`, `.local`, `.internal`, `.home.arpa`, and
+    `.lan`;
+  - rejects credentials, non-default ports, whitespace, and non-HTTP(S) schemes;
+  - resolves the hostname and rejects the URL if any returned address is not
+    globally routable;
+  - stores the link as `UrlKind.UNKNOWN` and lets yt-dlp decide video vs
+    playlist.
+- The DNS preflight is best-effort and does **not** fully prevent DNS rebinding.
+  Treat `STOW_ALLOW_ANY_URL=1` as a trusted-network feature and do not combine it
+  with an internet-facing bind.
+
+### Update checks
+
+- `GET /api/updates` is user-triggered. There is no startup check, background
+  timer, or telemetry.
+- The service contacts only fixed HTTPS endpoints:
+  `api.github.com/repos/Igboke/stow/releases/latest` and
+  `pypi.org/pypi/yt-dlp/json`.
+- Responses are treated as untrusted JSON. Only string version fields and an
+  HTTPS release URL are read; malformed payloads become a safe per-provider
+  error.
+- Requests time out after 6 seconds and send a `Stow/<version>` user agent.
+- The endpoint returns version numbers and links only. It never downloads or
+  installs an update, so a compromised feed cannot execute code through Stow.
 
 ### Filesystem and path traversal
 
@@ -114,7 +137,9 @@ API, unsafe filesystem writes, and accidental network exposure.
 ## Automated tests
 
 - `tests/test_urls.py` — allowlist, schemes, ports, credentials, lookalikes,
-  canonicalization.
+  canonicalization, generic opt-in, local/private DNS rejection.
+- `tests/test_updates.py` — version comparison, partial/total feed failures,
+  malformed payloads, and the on-demand endpoint.
 - `tests/test_file_store.py` — traversal, absolute/Windows paths, symlinks,
   Unicode and long paths.
 - `tests/test_api_resolve.py` — security headers, token behavior, CORS absence,
@@ -147,6 +172,13 @@ API, unsafe filesystem writes, and accidental network exposure.
 - Pairing codes appear in the browser history of the phone that scans them.
   They are single-use and expire; the long-lived cookie remains. **Forget this
   device** clears the cookie on that phone.
+- `STOW_ALLOW_ANY_URL=1` expands the backend's outbound-request surface to any
+  public host supported by yt-dlp. The DNS preflight blocks obvious private
+  targets but cannot fully prevent DNS rebinding. Keep the app loopback/LAN-only
+  when this is enabled.
+- Update metadata comes from GitHub and PyPI. Stow validates the shape and only
+  renders version text plus an HTTPS link; it does not execute or install
+  anything from those feeds.
 - The `style-src` CSP policy allows inline styles because the UI updates progress
   widths through the CSSOM. Scripts remain strict.
 - Dependency vulnerabilities are not continuously scanned in this repository;

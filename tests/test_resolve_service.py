@@ -95,3 +95,43 @@ def test_playlist_request_rejects_video_result() -> None:
     service = ResolveService(_WrongKindDownloader(video))  # type: ignore[arg-type]
     with pytest.raises(ResolveFailed):
         service.resolve(PLAYLIST_URL)
+
+
+def allow_public_hosts(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("stow.domain.urls._resolve_host", lambda _host: ("93.184.216.34",))
+
+
+def test_generic_video_uses_engine_kind_detection(monkeypatch: pytest.MonkeyPatch) -> None:
+    allow_public_hosts(monkeypatch)
+    downloader = FakeDownloader()
+    media = ResolveService(downloader, allow_any_url=True).resolve("https://vimeo.com/12345")
+    assert isinstance(media, VideoInfo)
+    assert media.webpage_url == "https://vimeo.com/12345"
+    assert media.available_modes == (JobKind.VIDEO,)
+    assert downloader.any_calls == ["https://vimeo.com/12345"]
+
+
+def test_generic_playlist_uses_engine_kind_detection(monkeypatch: pytest.MonkeyPatch) -> None:
+    allow_public_hosts(monkeypatch)
+    media = ResolveService(FakeDownloader(), allow_any_url=True).resolve(
+        "https://vimeo.com/playlist/12345"
+    )
+    assert isinstance(media, PlaylistInfo)
+    assert media.available_modes == (JobKind.PLAYLIST,)
+
+
+def test_generic_video_mode_skips_kind_detection(monkeypatch: pytest.MonkeyPatch) -> None:
+    allow_public_hosts(monkeypatch)
+    downloader = FakeDownloader()
+    media = ResolveService(downloader, allow_any_url=True).resolve(
+        "https://vimeo.com/12345",
+        ResolveMode.VIDEO,
+    )
+    assert isinstance(media, VideoInfo)
+    assert downloader.calls == [("https://vimeo.com/12345", JobKind.VIDEO)]
+    assert downloader.any_calls == []
+
+
+def test_generic_urls_stay_disabled_by_default() -> None:
+    with pytest.raises(InvalidUrl):
+        ResolveService(FakeDownloader()).resolve("https://vimeo.com/12345")

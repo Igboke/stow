@@ -17,6 +17,7 @@ services:
       STOW_MAX_JOBS: ${STOW_MAX_JOBS:-1}
       STOW_TOKEN: ${STOW_TOKEN:-}
       STOW_PUBLIC_HOST: ${STOW_PUBLIC_HOST:-}
+      STOW_ALLOW_ANY_URL: ${STOW_ALLOW_ANY_URL:-0}
       STOW_UID: ${STOW_UID:-1000}
       STOW_GID: ${STOW_GID:-1000}
       # The container must listen on 0.0.0.0 for Docker to forward the

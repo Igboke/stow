@@ -62,8 +62,23 @@ update Stow/yt-dlp first; YouTube changes break old yt-dlp builds regularly.
 ### `private`, `age_restricted`, or `unavailable`
 
 Stow does not bypass access controls. Private, members-only, and many
-age-restricted videos require cookies/sign-in, which are not supported in
-v0.1.0. Use content you have access to and the rights to download.
+age-restricted videos require cookies/sign-in, which are not supported yet. Use
+content you have access to and the rights to download.
+
+### A non-YouTube link is rejected
+
+Non-YouTube support is off by default. Start Stow with
+`STOW_ALLOW_ANY_URL=1` (or set it in `.env` for Docker), then retry. Stow still
+rejects `localhost`, `.local`/`.internal` names, IP literals, and hosts that
+resolve to private addresses. The site must also have a working yt-dlp
+extractor.
+
+### Check for updates fails
+
+The check needs outbound HTTPS access to `api.github.com` and `pypi.org`. A
+proxy, firewall, or offline machine will produce a per-provider error while the
+other result still appears. The check is informational only; update through
+your install method (release archive, `docker compose pull`, or `pip`).
 
 ### `ffmpeg_missing` or health says `ffmpeg: false`
 

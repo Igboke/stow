@@ -53,6 +53,7 @@ def stow_server(tmp_path: Path) -> Iterator[Callable[..., StowServer]]:
         delay: float = 0.02,
         token: str | None = None,
         lan: bool = False,
+        allow_any_url: bool = False,
     ) -> StowServer:
         port = _free_port()
         data_dir = tmp_path / "data"
@@ -72,6 +73,8 @@ def stow_server(tmp_path: Path) -> Iterator[Callable[..., StowServer]]:
             env["STOW_TOKEN"] = token
         if lan:
             env["STOW_PUBLIC_HOST"] = "192.168.1.50"
+        if allow_any_url:
+            env["STOW_ALLOW_ANY_URL"] = "1"
         process = subprocess.Popen(
             [
                 sys.executable,

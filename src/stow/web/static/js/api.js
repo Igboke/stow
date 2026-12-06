@@ -105,6 +105,10 @@ export const api = {
     return request("/api/settings");
   },
 
+  checkUpdates() {
+    return request("/api/updates");
+  },
+
   resolve(url, mode = "auto") {
     return request("/api/resolve", { method: "POST", body: { url, mode } });
   },

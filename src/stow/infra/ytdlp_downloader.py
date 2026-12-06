@@ -120,7 +120,7 @@ def normalize_format(raw: Mapping[str, Any]) -> FormatInfo | None:
     )
 
 
-def normalize_video(info: Mapping[str, Any]) -> VideoInfo:
+def normalize_video(info: Mapping[str, Any], *, source_url: str | None = None) -> VideoInfo:
     raw_formats = info.get("formats")
     formats: list[FormatInfo] = []
     if isinstance(raw_formats, list):
@@ -135,7 +135,12 @@ def normalize_video(info: Mapping[str, Any]) -> VideoInfo:
                 formats.append(normalized)
 
     video_id = _text(info.get("id")) or ""
-    webpage_url = _text(info.get("webpage_url")) or f"https://www.youtube.com/watch?v={video_id}"
+    webpage_url = (
+        _text(info.get("webpage_url"))
+        or _text(info.get("original_url"))
+        or source_url
+        or f"https://www.youtube.com/watch?v={video_id}"
+    )
     channel = (
         _text(info.get("uploader")) or _text(info.get("channel")) or _text(info.get("creator"))
     )
@@ -154,20 +159,32 @@ def normalize_video(info: Mapping[str, Any]) -> VideoInfo:
     )
 
 
-def _entry_url(raw: Mapping[str, Any], video_id: str | None) -> str:
+def _entry_url(
+    raw: Mapping[str, Any],
+    video_id: str | None,
+    *,
+    youtube_fallback: bool,
+) -> str:
     url = _text(raw.get("webpage_url")) or _text(raw.get("url"))
     if url is not None and url.startswith(("http://", "https://")):
         return url
-    if url is not None and "/" not in url:
+    if url is not None and "/" not in url and youtube_fallback:
         return f"https://www.youtube.com/watch?v={url}"
-    if video_id is not None:
+    if video_id is not None and youtube_fallback:
         return f"https://www.youtube.com/watch?v={video_id}"
     return ""
 
 
-def normalize_playlist(info: Mapping[str, Any], *, limit: int = PLAYLIST_LIMIT) -> PlaylistInfo:
+def normalize_playlist(
+    info: Mapping[str, Any],
+    *,
+    limit: int = PLAYLIST_LIMIT,
+    source_url: str | None = None,
+) -> PlaylistInfo:
     raw_entries = info.get("entries")
     entries_raw: list[object] = list(raw_entries) if isinstance(raw_entries, list) else []
+    page_url = _text(info.get("webpage_url")) or source_url or ""
+    youtube_fallback = not page_url or "youtube.com" in page_url or "youtu.be" in page_url
 
     entries: list[PlaylistEntry] = []
     truncated = False
@@ -188,7 +205,7 @@ def normalize_playlist(info: Mapping[str, Any], *, limit: int = PLAYLIST_LIMIT) 
                 title=_text(entry.get("title")) or "Untitled",
                 duration=_as_int(entry.get("duration")),
                 thumbnail=best_thumbnail(entry),
-                url=_entry_url(entry, video_id),
+                url=_entry_url(entry, video_id, youtube_fallback=youtube_fallback),
             )
         )
 
@@ -217,7 +234,7 @@ def normalize_playlist(info: Mapping[str, Any], *, limit: int = PLAYLIST_LIMIT) 
         count=max(total, len(entries)),
         duration=duration,
         thumbnail=thumbnail,
-        webpage_url=_text(info.get("webpage_url"))
+        webpage_url=page_url
         or f"https://www.youtube.com/playlist?list={_text(info.get('id')) or ''}",
         entries=tuple(entries),
         truncated=truncated,
@@ -337,11 +354,37 @@ class YtDlpDownloader:
             raise ResolveFailed()
         return info
 
+    def _extract_any(self, url: str) -> Mapping[str, Any]:
+        options = self._base_options()
+        options["extract_flat"] = "in_playlist"
+        options["playlistend"] = PLAYLIST_LIMIT + 1
+
+        try:
+            with YoutubeDL(options) as ydl:
+                info = ydl.extract_info(url, download=False)
+        except Exception as exc:  # yt-dlp uses a broad DownloadError hierarchy
+            log.warning("yt-dlp resolve failed for %s: %s", url, exc)
+            raise map_ytdlp_error(exc) from exc
+
+        if not isinstance(info, Mapping):
+            raise ResolveFailed()
+        return info
+
     def resolve(self, url: str, kind: JobKind) -> VideoInfo | PlaylistInfo:
         info = self._extract(url, kind)
         if kind is JobKind.PLAYLIST:
-            return normalize_playlist(info)
-        return normalize_video(info)
+            return normalize_playlist(info, source_url=url)
+        return normalize_video(info, source_url=url)
+
+    def resolve_any(self, url: str) -> VideoInfo | PlaylistInfo:
+        info = self._extract_any(url)
+        info_type = _text(info.get("_type"))
+        is_playlist = info_type in {"playlist", "multi_video"} or isinstance(
+            info.get("entries"), list
+        )
+        if is_playlist:
+            return normalize_playlist(info, source_url=url)
+        return normalize_video(info, source_url=url)
 
     def _download_options(
         self,

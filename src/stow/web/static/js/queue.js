@@ -14,7 +14,7 @@ function statusFor(job) {
 }
 
 function jobTitle(job) {
-  return job.title || (job.kind === "playlist" ? "YouTube playlist" : "YouTube video");
+  return job.title || (job.kind === "playlist" ? "Playlist" : "Video");
 }
 
 function subtitle(job) {

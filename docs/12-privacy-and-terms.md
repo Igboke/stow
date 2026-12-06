@@ -18,9 +18,12 @@ Stow makes network requests only for the work you ask it to do:
 
 - YouTube pages and media through yt-dlp (and whatever hosts yt-dlp needs for
   the requested video).
-- YouTube thumbnail images in the browser, when metadata includes them.
+- Other public sites through yt-dlp when `STOW_ALLOW_ANY_URL=1` is enabled.
+- Thumbnail images in the browser, when metadata includes them.
+- GitHub and PyPI release metadata when you click **Check for updates**. This is
+  on demand only; there is no startup check or background polling.
 - Docker image pulls when you run `docker compose pull` / `up`.
-- There is no in-app update check, no health reporting, and no remote logging.
+- There is no health reporting, analytics, or remote logging.
 
 If you expose Stow on a LAN address, set `STOW_TOKEN`. Without it, anyone who can
 reach the port can use the app and access the library.
@@ -40,7 +43,8 @@ on the next start.
 Stow is a personal tool, provided under the MIT license, without warranty.
 
 - Download only content you own or have permission to download.
-- Respect YouTube's Terms of Service, copyright law, and the rights of creators.
+- Respect YouTube's and any other site's Terms of Service, copyright law, and
+  the rights of creators.
 - Stow does not bypass DRM, paywalls, private videos, or age/region restrictions.
 - Stow is not affiliated with YouTube or Google.
 - You are responsible for where files are stored, who can reach the local port,

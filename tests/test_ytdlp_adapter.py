@@ -274,3 +274,35 @@ def test_resolve_dispatches_on_kind(monkeypatch: pytest.MonkeyPatch) -> None:
         ("https://www.youtube.com/watch?v=dQw4w9WgXcQ", JobKind.VIDEO),
         ("https://www.youtube.com/playlist?list=PL1", JobKind.PLAYLIST),
     ]
+
+
+def test_normalize_video_uses_source_url_for_non_youtube() -> None:
+    video = normalize_video({"id": "abc", "title": "V"}, source_url="https://vimeo.com/abc")
+    assert video.webpage_url == "https://vimeo.com/abc"
+
+
+def test_normalize_playlist_uses_source_url_for_non_youtube() -> None:
+    playlist = normalize_playlist(
+        {
+            "id": "P1",
+            "title": "P",
+            "entries": [{"id": "abc", "title": "T", "url": "abc"}],
+        },
+        source_url="https://vimeo.com/playlist/1",
+    )
+    assert playlist.webpage_url == "https://vimeo.com/playlist/1"
+    assert playlist.entries[0].url == ""
+
+
+def test_resolve_any_detects_video_and_playlist(monkeypatch: pytest.MonkeyPatch) -> None:
+    downloader = YtDlpDownloader()
+    monkeypatch.setattr(
+        downloader,
+        "_extract_any",
+        lambda url: PLAYLIST_INFO if "playlist" in url else VIDEO_INFO,
+    )
+
+    video = downloader.resolve_any("https://vimeo.com/123")
+    playlist = downloader.resolve_any("https://vimeo.com/playlist/123")
+    assert video.title == "A video title"
+    assert playlist.title == "Playlist title"

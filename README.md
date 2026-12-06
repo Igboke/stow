@@ -4,8 +4,9 @@
 
 **Paste a link. Keep the file.**
 
-A local-first YouTube downloader for your computer — and, with one scan, your phone.
-No account, no cloud, no telemetry.
+A local-first video downloader for your computer — YouTube by default, other
+yt-dlp sites when you opt in — and, with one scan, your phone. No account, no
+cloud, no telemetry.
 
 [![CI](https://github.com/Igboke/stow/actions/workflows/ci.yml/badge.svg)](https://github.com/Igboke/stow/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Igboke/stow?display_name=tag)](https://github.com/Igboke/stow/releases)
@@ -19,7 +20,7 @@ No account, no cloud, no telemetry.
 
 ![Stow desktop interface showing a resolved video, the queue, and the library](docs/assets/stow-hero.png)
 
-Stow is a small web app that turns a YouTube link into a file on your own
+Stow is a small web app that turns a video link into a file on your own
 computer. Paste a video or playlist, choose a quality, and watch it download.
 The work happens locally with `yt-dlp` and `ffmpeg`; the UI is served from
 `127.0.0.1` and nothing is uploaded anywhere.
@@ -33,6 +34,9 @@ Stow from the sofa without typing an IP address or a token.
 
 - **Videos and playlists.** Paste a watch, share, Shorts, live, embed, or
   playlist link. Long playlists load as a contact sheet so you can pick a subset.
+- **Other sites, on your terms.** YouTube is the default. Set
+  `STOW_ALLOW_ANY_URL=1` to accept public links supported by `yt-dlp`; private,
+  loopback, link-local, and IP-literal targets stay blocked.
 - **Quality you can reason about.** Best available, 1080p, 720p, audio-only, or
   a custom `yt-dlp` format selector. File-size estimates appear where available.
 - **A queue that behaves.** Live per-item progress, playlist aggregation,
@@ -42,8 +46,9 @@ Stow from the sofa without typing an IP address or a token.
 - **Phone access without an app.** A single-use QR code pairs a phone on the
   same Wi-Fi. The phone gets an `HttpOnly` cookie; it never handles a token.
 - **Local by construction.** Loopback by default, no accounts, no analytics, no
-  telemetry. The only outbound traffic is to YouTube for metadata, thumbnails,
-  and the media itself.
+  telemetry. Outbound traffic is limited to the site you asked Stow to read,
+  its thumbnails and media, plus the release APIs when you click **Check for
+  updates**.
 - **Light and dark, keyboard and screen-reader aware.** The UI respects
   `prefers-reduced-motion`, has visible focus states, a skip link, and passes
   `axe` serious/critical checks in every major state.
@@ -209,9 +214,11 @@ More detail: [Architecture](docs/02-architecture.md) and
   `HttpOnly`, `SameSite=Lax` cookie, not a token in the URL.
 - **Only the host can change access.** Enable/disable routes accept loopback
   requests only; turning access off rotates the token and revokes paired phones.
-- **YouTube-only URL handling.** The URL validator accepts an explicit host
-  allowlist and rejects credentials, ports, Unicode lookalikes, and IP literals.
-  `STOW_ALLOW_ANY_URL` is reserved and inactive.
+- **YouTube-only by default.** The URL validator accepts an explicit host
+  allowlist and rejects credentials, non-standard ports, Unicode lookalikes, and
+  IP literals. `STOW_ALLOW_ANY_URL=1` opts into other public sites; private,
+  loopback, link-local, and reserved targets are still rejected. Enable it only
+  on a trusted network.
 - **Defensive web defaults.** No CORS, a strict CSP, `no-store` on pairing
   responses, safe error envelopes, and no telemetry.
 
@@ -230,8 +237,8 @@ make ui-install     # once: install Chromium for Playwright
 make ui             # browser flows + axe
 ```
 
-At v0.2.0 the suite is 419 backend tests plus 17 Playwright/axe UI tests, with
-91.6% statement coverage. The tests avoid real YouTube: the downloader is a
+At v0.3.0 the suite is 452 backend tests plus 19 Playwright/axe UI tests, with
+91.0% statement coverage. The tests avoid real YouTube: the downloader is a
 port, the fake is deterministic, and the browser tests run against a real Stow
 process.
 
@@ -263,8 +270,11 @@ a Docker build and a standalone smoke test in CI.
   fail with a clear error. Cookie upload is a future feature.
 - **M4A audio only.** MP3 is shown as “coming soon” rather than silently doing
   something else.
-- **No auto-update.** YouTube changes break downloaders; update Stow (or its
-  yt-dlp dependency) when that happens.
+- **No automatic install.** **Check for updates** in the footer compares Stow
+  and yt-dlp with their release feeds and links to the update instructions, but
+  Stow never downloads or replaces its own binaries.
+- **Other sites are best-effort.** Non-YouTube support depends on yt-dlp
+  extractors and is opt-in; sites that require a login or cookies may still fail.
 - **Unsigned binaries.** SmartScreen and Gatekeeper warnings are expected.
 - **Phone access is plain HTTP on the LAN.** Use it on a trusted network. HTTPS
   and Tailscale are deferred.

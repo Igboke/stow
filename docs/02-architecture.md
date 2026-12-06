@@ -479,10 +479,31 @@ Raw exception text is logged, never shown verbatim (it can contain paths/URLs).
 
 ### URL validation (SSRF)
 
-- Allowlist by host: `youtube.com`, `www.youtube.com`, `m.youtube.com`, `music.youtube.com`, `youtu.be`, `youtube-nocookie.com`, `www.youtube-nocookie.com`.
+- Default allowlist by host: `youtube.com`, `www.youtube.com`, `m.youtube.com`, `music.youtube.com`, `youtu.be`, `youtube-nocookie.com`, `www.youtube-nocookie.com`.
 - Require `http`/`https`; reject credentials, ports other than 80/443, IP literals, `localhost`, `.local`, and private/reserved addresses.
-- Normalize to a canonical URL before storing.
-- `STOW_ALLOW_ANY_URL` is reserved for a future release and is not active in v0.1.0. The URL validator still accepts only the explicit YouTube host allowlist, which avoids opening an SSRF surface until the non-YouTube path is designed and tested.
+- Normalize YouTube links to a canonical watch/playlist URL before storing.
+- `STOW_ALLOW_ANY_URL=1` enables generic public URLs for sites supported by
+  yt-dlp. The validator still rejects IP literals, local suffixes, credentials,
+  non-standard ports, and any hostname that resolves to a non-global address.
+  DNS is checked before handing the URL to yt-dlp; this is a best-effort SSRF
+  guard, not a full defense against DNS rebinding. Generic URLs are therefore a
+  trusted-network opt-in, off by default.
+- Generic URLs are stored as `UrlKind.UNKNOWN`; the engine inspects metadata to
+  decide whether the link is a video or a playlist.
+
+### Update checks
+
+- `GET /api/updates` is the only release-network call. It runs when the user
+  clicks **Check for updates**; there is no timer, startup check, or telemetry.
+- Stow reads `https://api.github.com/repos/Igboke/stow/releases/latest` and
+  compares `tag_name` with `stow.__version__`.
+- yt-dlp reads `https://pypi.org/pypi/yt-dlp/json` and compares
+  `info.version` with the installed engine version.
+- Requests use a 6-second timeout and a `Stow/<version>` user agent. Failures
+  are returned per provider as a safe message, so one outage does not hide the
+  other result.
+- The endpoint reports available versions and release links only. It never
+  downloads, replaces, or restarts anything.
 
 ### Local binding
 
@@ -536,7 +557,7 @@ Raw exception text is logged, never shown verbatim (it can contain paths/URLs).
 | `STOW_FFMPEG` | bundled/`ffmpeg` | ffmpeg binary |
 | `STOW_MAX_JOBS` | `1` | Concurrent worker jobs |
 | `STOW_WORKER` | `1` | Set `0` to disable the worker (tests/tools) |
-| `STOW_ALLOW_ANY_URL` | `0` | Reserved; non-YouTube URLs are not enabled in v0.1.0 |
+| `STOW_ALLOW_ANY_URL` | `0` | Accept public URLs for other yt-dlp sites; still blocks private/local targets |
 | `STOW_LOG_LEVEL` | `INFO` | Logging |
 | `STOW_FAKE` | `0` | Use the fake downloader (tests/demo) |
 | `STOW_FAKE_DELAY` | `0` | Seconds between fake progress ticks; for UI tests/demos |
@@ -582,7 +603,7 @@ Platform defaults:
 - **Multiple workers:** `claim_next()` is atomic; increasing `STOW_MAX_JOBS` is safe once disk/bandwidth limits are enforced.
 - **Separate worker process:** the service/repository boundary allows moving the worker out without changing the web layer.
 - **Other frontends:** the JSON API is stable; a static Next.js export or mobile wrapper can be added later.
-- **Other sites:** the URL allowlist is a single domain module; `STOW_ALLOW_ANY_URL` already opens the door.
+- **Other sites:** `STOW_ALLOW_ANY_URL` enables the generic URL path; a curated per-site allowlist could later replace or supplement it without changing the worker.
 - **Cookies/PO tokens:** the adapter is the only place that changes; the job schema does not need to know.
 
 ---

@@ -110,17 +110,19 @@ Lightweight Architecture Decision Records. Each entry states the context, the de
 
 ## ADR-006 — YouTube host allowlist by default
 
-**Status:** accepted
+**Status:** accepted; extended in v0.3 for opt-in non-YouTube sites
 
-**Context:** A local web API that accepts arbitrary URLs can be abused for SSRF if exposed, and the product is scoped to YouTube.
+**Context:** A local web API that accepts arbitrary URLs can be abused for SSRF if exposed, and YouTube remains the primary product scope.
 
-**Decision:** Validate and normalize URLs against a YouTube host allowlist. Reject credentials, non-standard ports, IP literals, and private hosts. `STOW_ALLOW_ANY_URL=1` is an explicit advanced opt-in for other yt-dlp sites, still with private-host rejection.
+**Decision:** Validate and normalize URLs against a YouTube host allowlist by default. Reject credentials, non-standard ports, IP literals, Unicode lookalikes, and private hosts. `STOW_ALLOW_ANY_URL=1` is an explicit advanced opt-in for other public yt-dlp sites. The generic path still rejects IP literals, local suffixes, credentials, non-standard ports, and hostnames resolving to non-global addresses. It is a best-effort DNS guard, not a complete DNS-rebinding defense.
 
 **Consequences:**
 
 - Safer default; clearer errors.
 - Users cannot paste a random site without changing config.
+- Generic links use engine metadata to decide video vs playlist.
 - The allowlist must be maintained if YouTube domains change.
+- Enabling arbitrary URLs expands the outbound-request surface and should only be used on a trusted network.
 
 ---
 
@@ -233,6 +235,30 @@ Lightweight Architecture Decision Records. Each entry states the context, the de
 
 ---
 
+## ADR-013 — On-demand update checks, no auto-install
+
+**Status:** accepted (v0.3)
+
+**Context:** Users need to know when Stow or yt-dlp is stale, but the app is
+local-first, ships in four packaging formats, and has no signing or update
+infrastructure. Silent self-replacement would add a large security and support
+surface.
+
+**Decision:** Add an explicit **Check for updates** action. It compares Stow
+with the latest GitHub release and yt-dlp with the latest PyPI release, then
+shows version links. There is no startup check, background timer, telemetry, or
+automatic install. Users update through their existing install method (release
+archive, Docker pull, or `pip`).
+
+**Consequences:**
+
+- The only new outbound requests happen after a user action.
+- One release feed failing does not hide the other result.
+- Stow never writes to its own installation or restarts itself.
+- Users still need to follow platform-specific update instructions.
+
+---
+
 ## Open questions
 
 | # | Question | Proposed default | Decide by |
@@ -244,4 +270,4 @@ Lightweight Architecture Decision Records. Each entry states the context, the de
 | 5 | Audio default | M4A (no re-encode) | M1 |
 | 6 | Default port | 8080, auto-fallback standalone | M1 |
 | 7 | Code signing | Defer; document warnings | M7 |
-| 8 | Non-YouTube sites | Opt-in only | M9 |
+| 8 | Non-YouTube sites | Decided: opt-in via `STOW_ALLOW_ANY_URL=1` | v0.3 |

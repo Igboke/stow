@@ -132,7 +132,7 @@ or disabled tokens render a small explanatory page with HTTP `410`.
 | Code | HTTP | Meaning |
 |---|---|---|
 | `bad_request` | 400 | Malformed JSON/body |
-| `invalid_url` | 400 | Not an allowed YouTube URL |
+| `invalid_url` | 400 | Not an allowed URL (YouTube-only unless `STOW_ALLOW_ANY_URL=1`) |
 | `unsupported_url` | 422 | yt-dlp does not support the URL |
 | `unavailable` | 422 | Video/playlist unavailable |
 | `private` | 422 | Private/login-required content |
@@ -166,7 +166,7 @@ Public (no token). Minimal; no filesystem paths.
 {
   "status": "ok",
   "app": "stow",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "ytdlp": "2026.12.01",
   "ffmpeg": true,
   "worker": true
@@ -178,6 +178,43 @@ Public (no token). Minimal; no filesystem paths.
 
 ---
 
+## Updates
+
+### `GET /api/updates`
+
+Requires token if configured. On-demand only; no background or startup calls.
+
+```json
+{
+  "status": "ok",
+  "checked_at": "2026-12-06T12:00:00Z",
+  "stow": {
+    "current": "0.3.0",
+    "latest": "v0.3.1",
+    "update_available": true,
+    "url": "https://github.com/Igboke/stow/releases/tag/v0.3.1",
+    "error": null
+  },
+  "ytdlp": {
+    "current": "2026.12.01",
+    "latest": "2026.12.10",
+    "update_available": true,
+    "url": "https://pypi.org/project/yt-dlp/",
+    "error": null
+  }
+}
+```
+
+- `status`: `ok`, `partial`, or `unavailable`.
+- Each provider is checked independently; `error` is a safe message and `latest`
+  is `null` when that feed could not be read.
+- `update_available` compares numeric version components, so `v0.3.0`,
+  `0.3.0`, and date-style yt-dlp versions all work.
+- The endpoint reports versions and links only. It never downloads, replaces,
+  or restarts Stow.
+
+---
+
 ## Settings / environment
 
 ### `GET /api/settings`
@@ -186,7 +223,7 @@ Requires token if configured.
 
 ```json
 {
-  "version": "0.2.0",
+  "version": "0.3.0",
   "ytdlp": "2026.12.01",
   "ffmpeg": true,
   "worker": true,
@@ -202,7 +239,9 @@ Requires token if configured.
 ```
 
 - Paths are shown in the UI footer so the user knows where files go.
-- Settings are env-driven in v0.1; there is no `PATCH` yet.
+- `allow_any_url` mirrors `STOW_ALLOW_ANY_URL`. When true, `/api/resolve` and
+  `/api/jobs` accept public non-YouTube URLs supported by yt-dlp.
+- Settings are env-driven; there is no `PATCH` yet.
 - Theme is client-side (`localStorage`), not an API setting.
 
 ---

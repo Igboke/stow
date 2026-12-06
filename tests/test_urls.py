@@ -158,3 +158,76 @@ def test_parsed_url_predicates() -> None:
     assert playlist.is_playlist
     assert ambiguous.is_video is False
     assert ambiguous.is_playlist is False
+
+
+def public_host(_host: str) -> tuple[str, ...]:
+    return ("93.184.216.34",)
+
+
+def test_generic_urls_require_the_opt_in() -> None:
+    with pytest.raises(InvalidUrl):
+        classify_url("https://vimeo.com/12345")
+
+
+def test_generic_urls_are_accepted_when_enabled() -> None:
+    parsed = classify_url(
+        "https://Vimeo.com/12345?share=copy#t=10",
+        allow_any_url=True,
+        resolver=public_host,
+    )
+    assert parsed.kind is UrlKind.UNKNOWN
+    assert parsed.url == "https://vimeo.com/12345?share=copy"
+    assert parsed.video_id is None
+    assert parsed.playlist_id is None
+
+
+def test_generic_urls_allow_http_and_standard_ports() -> None:
+    parsed = classify_url(
+        "http://example.com:80/watch?id=1",
+        allow_any_url=True,
+        resolver=public_host,
+    )
+    assert parsed.url == "http://example.com/watch?id=1"
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "https://127.0.0.1/video",
+        "https://[::1]/video",
+        "https://169.254.169.254/latest/meta-data",
+        "https://localhost/video",
+        "https://printer.local/video",
+        "https://intranet/video",
+        "https://example.com:8443/video",
+        "https://user:pass@example.com/video",
+        "file:///tmp/video.mp4",
+    ],
+)
+def test_generic_urls_reject_local_or_unsafe_targets(raw: str) -> None:
+    with pytest.raises(InvalidUrl):
+        classify_url(raw, allow_any_url=True, resolver=public_host)
+
+
+def test_generic_urls_reject_private_dns_results() -> None:
+    with pytest.raises(InvalidUrl):
+        classify_url(
+            "https://example.com/video",
+            allow_any_url=True,
+            resolver=lambda _host: ("10.0.0.5",),
+        )
+
+
+def test_generic_urls_reject_unresolvable_hosts() -> None:
+    def offline(_host: str) -> tuple[str, ...]:
+        raise OSError("offline")
+
+    with pytest.raises(InvalidUrl):
+        classify_url("https://example.com/video", allow_any_url=True, resolver=offline)
+
+
+def test_apply_mode_marks_unknown_kind() -> None:
+    parsed = classify_url("https://vimeo.com/12345", allow_any_url=True, resolver=public_host)
+    assert apply_mode(parsed, ResolveMode.AUTO).kind is UrlKind.UNKNOWN
+    assert apply_mode(parsed, ResolveMode.VIDEO).kind is UrlKind.VIDEO
+    assert apply_mode(parsed, ResolveMode.PLAYLIST).kind is UrlKind.PLAYLIST

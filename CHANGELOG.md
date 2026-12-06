@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.3.0 — 2026-12-06
+
+Other sites, on your terms — plus an update check that never installs anything.
+
+### Added
+
+- **Other sites.** `STOW_ALLOW_ANY_URL=1` enables public links supported by
+  yt-dlp, not just YouTube. Stow asks the engine whether the link is a video or
+  a playlist and uses the same queue, quality presets, and library.
+- **Private-host protection for generic URLs.** IP literals, `localhost`,
+  `.local`, `.internal`, `.home.arpa`, `.lan`, credentials, non-standard ports,
+  and hostnames resolving to non-global addresses are rejected.
+- **Check for updates.** A footer action compares Stow with the latest GitHub
+  release and yt-dlp with the latest PyPI release, then links to the relevant
+  page. It runs only when clicked and never downloads or installs an update.
+- UI copy switches between YouTube-only and “YouTube or another supported
+  site” based on the setting.
+
+### Changed
+
+- Version is now 0.3.0.
+- Generic URLs are classified as `unknown` until the engine returns metadata.
+- Queue fallbacks now say “Video” / “Playlist” instead of “YouTube video” /
+  “YouTube playlist”.
+- Error messages no longer assume every engine is YouTube when a generic URL is
+  involved.
+
+### Security
+
+- Generic URL support is off by default and remains a trusted-network opt-in.
+  The DNS preflight is best-effort and does not fully prevent DNS rebinding.
+- Update checks contact only fixed HTTPS release endpoints, validate the JSON
+  shape, use a 6-second timeout, and return safe per-provider errors.
+
+### Known limitations
+
+- Other sites depend on yt-dlp extractors; sites that require a login or cookies
+  may fail.
+- No automatic update install. Use **Check for updates**, then update through
+  your install method (release archive, Docker pull, or `pip`).
+- Phone access is still plain HTTP on the LAN.
+
 ## 0.2.0 — 2026-12-05
 
 Phone access, without an app, an account, or typing an IP address.

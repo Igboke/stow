@@ -1,10 +1,10 @@
 # Stow — planning docs
 
 > **Working title:** Stow. Rename before release if you prefer something else.
-> **Status:** planning complete; Milestones 1–8 automated work implemented. Manual OS/browser QA and the v0.1.0 tag remain.
-> **Last updated:** 2026-12-03
+> **Status:** v0.3.0 shipped; automated gates green. Manual OS/browser QA remains.
+> **Last updated:** 2026-12-06
 
-Stow is a **local-first YouTube downloader** that runs on your own computer — in Docker for technical users, or as a standalone app for everyone else. It has a small web UI for single videos and playlists, keeps files on your disk, and sends nothing to a third-party server except the requests needed to talk to YouTube.
+Stow is a **local-first video downloader** that runs on your own computer — in Docker for technical users, or as a standalone app for everyone else. It has a small web UI for single videos and playlists, keeps files on your disk, and sends nothing to a third-party server except the requests needed for the link you paste and the on-demand update check.
 
 The hosted/Vercel route was rejected because it is either unreliable (datacenter IPs, timeouts, bandwidth caps, no persistent disk) or paid. Local-first is free, private, and gives the best chance of YouTube working because it uses the user's own residential connection.
 
@@ -79,7 +79,7 @@ Friend's computer
 - Files are organised on disk and can be downloaded/deleted from the library.
 - `docker compose up` works on Linux/macOS/Windows with Docker Desktop.
 - The standalone build works on Windows (primary), macOS, and Linux.
-- No network calls except to YouTube/yt-dlp's expected hosts.
+- No network calls except to the source site/yt-dlp's expected hosts and the on-demand update feeds.
 - CI: lint, types, tests, Docker build, and a standalone smoke build are green.
 - Core test coverage ≥ 85%; UI has a keyboard and reduced-motion pass.
 - The docs in this folder match the shipped behaviour.

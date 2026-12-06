@@ -14,7 +14,7 @@ from stow.domain.errors import ConfigError
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="stow",
-        description="A local-first YouTube video and playlist downloader.",
+        description="A local-first video and playlist downloader.",
     )
     parser.add_argument(
         "--version",

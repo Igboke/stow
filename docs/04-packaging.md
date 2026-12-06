@@ -89,6 +89,7 @@ services:
       TZ: ${TZ:-UTC}
       STOW_HOST: 0.0.0.0
       STOW_MAX_JOBS: "1"
+      STOW_ALLOW_ANY_URL: ${STOW_ALLOW_ANY_URL:-0}
       STOW_UID: ${STOW_UID:-1000}
       STOW_GID: ${STOW_GID:-1000}
       # Docker needs a container-internal 0.0.0.0 bind. The host mapping

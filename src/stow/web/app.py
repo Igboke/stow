@@ -68,6 +68,7 @@ def create_app(
         control=control,
         wake=worker.wake,
         archive_dir=resolved.archive_dir,
+        allow_any_url=resolved.allow_any_url,
     )
 
     app.extensions["stow_config"] = resolved

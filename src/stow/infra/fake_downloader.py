@@ -84,13 +84,16 @@ def _fake_video(url: str) -> VideoInfo:
     if marker in url:
         video_id = url.split(marker, 1)[1].split("&", 1)[0] or DEFAULT_VIDEO_ID
     formats = _fake_formats()
+    webpage_url = f"https://www.youtube.com/watch?v={video_id}"
+    if "youtube.com" not in url and "youtu.be" not in url:
+        webpage_url = url
     return VideoInfo(
         id=video_id,
         title="A sample video",
         channel="Sample channel",
         duration=724,
         thumbnail=None,
-        webpage_url=f"https://www.youtube.com/watch?v={video_id}",
+        webpage_url=webpage_url,
         formats=formats,
         presets=build_presets(formats),
     )
@@ -167,6 +170,18 @@ class FakeDownloader:
         self._fail_with = fail_with
         self._tick_delay = tick_delay
         self.calls: list[tuple[str, JobKind]] = []
+        self.any_calls: list[str] = []
+
+    def resolve_any(self, url: str) -> VideoInfo | PlaylistInfo:
+        self.any_calls.append(url)
+        if self._fail_with is not None:
+            raise self._fail_with
+        for marker, error_type in _MARKERS:
+            if marker in url:
+                raise error_type()
+        if "playlist" in url or "list=" in url:
+            return _fake_playlist(url)
+        return _fake_video(url)
 
     def resolve(self, url: str, kind: JobKind) -> VideoInfo | PlaylistInfo:
         self.calls.append((url, kind))

@@ -2,7 +2,7 @@
 
 ## One sentence
 
-**Stow is a private, local-first video archive: paste a YouTube link, choose a quality, and keep the file on your own computer — with a real UI for people who will never touch a CLI.**
+**Stow is a private, local-first video archive: paste a YouTube link (or another supported site when enabled), choose a quality, and keep the file on your own computer — with a real UI for people who will never touch a CLI.**
 
 ## Why this exists
 
@@ -52,7 +52,7 @@ Local-first solves all of it: free, private, residential IP, unlimited disk, and
 
 | Area | Included |
 |---|---|
-| Input | YouTube watch, share (`youtu.be`), Shorts, playlist, and watch-with-list URLs |
+| Input | YouTube watch, share (`youtu.be`), Shorts, playlist, and watch-with-list URLs; other public yt-dlp sites with `STOW_ALLOW_ANY_URL=1` |
 | Media | Single video, playlist, playlist subset |
 | Quality | Best available, 1080p, 720p, 480p, audio-only (M4A), custom format ID |
 | Processing | Merge video+audio with bundled ffmpeg; MP4 output by default |
@@ -62,7 +62,7 @@ Local-first solves all of it: free, private, residential IP, unlimited disk, and
 | Packaging | Docker image + compose; standalone Windows/macOS/Linux build |
 | Phone | QR pairing on the same Wi-Fi; no app, no account, no typing; revocable access |
 | UI | Responsive, keyboard accessible, light/dark, no external CDN |
-| Safety | YouTube host allowlist, path traversal protection, loopback bind by default |
+| Safety | YouTube host allowlist by default, private-host rejection for opt-in generic URLs, path traversal protection, loopback bind by default |
 
 ### Later (nice to have, not MVP)
 
@@ -74,8 +74,6 @@ Local-first solves all of it: free, private, residential IP, unlimited disk, and
 - Drag-and-drop multiple URLs.
 - Channel-as-playlist (read-only) and channel URLs.
 - Scheduled/queued downloads at a set time.
-- Non-YouTube sites via an explicit “allow any URL” advanced mode.
-- In-app update check for yt-dlp/releases.
 - Tailscale/HTTPS remote access for phone pairing.
 
 ### Never (for this product)
@@ -88,7 +86,7 @@ Local-first solves all of it: free, private, residential IP, unlimited disk, and
 
 ## Product principles
 
-1. **Local by default.** The app works with no internet except YouTube. No analytics, no accounts, no cloud sync.
+1. **Local by default.** The app works with no internet except the source you paste. No analytics, no accounts, no cloud sync.
 2. **One obvious path.** Paste, fetch, choose, download. Advanced options are disclosed, not front-loaded.
 3. **The file is the product.** A finished, playable file in a predictable folder matters more than a fancy queue.
 4. **Honest states.** Show queued/running/done/failed/cancelled plainly. Never fake progress.

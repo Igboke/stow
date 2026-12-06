@@ -26,6 +26,7 @@ from stow.ports.downloader import Downloader
 from stow.ports.files import FileStore
 from stow.services.jobs import JobService
 from stow.services.resolve import ResolveService
+from stow.services.updates import check_updates
 from stow.web.schemas import CreateJobRequest, JobListQuery, ResolveRequest
 from stow.web.serializers import serialize_file, serialize_job, serialize_media
 
@@ -105,6 +106,12 @@ def settings() -> Response:
     )
 
 
+@bp.get("/updates")
+def updates() -> Response:
+    """On-demand release check. Makes no background or telemetry calls."""
+    return jsonify(check_updates(_downloader().version()))
+
+
 @bp.get("/library")
 def library() -> Response:
     store = _file_store()
@@ -172,7 +179,10 @@ def resolve() -> Response:
             hint='Send {"url": "...", "mode": "auto|video|playlist"}.',
         ) from exc
 
-    media = ResolveService(_downloader()).resolve(payload.url, payload.mode)
+    media = ResolveService(
+        _downloader(),
+        allow_any_url=_config().allow_any_url,
+    ).resolve(payload.url, payload.mode)
     return jsonify(serialize_media(media))
 
 

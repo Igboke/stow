@@ -14,20 +14,26 @@ ResolvedMedia = VideoInfo | PlaylistInfo
 class ResolveService:
     """Validate a link, ask the engine, and return normalized metadata."""
 
-    def __init__(self, downloader: Downloader) -> None:
+    def __init__(self, downloader: Downloader, *, allow_any_url: bool = False) -> None:
         self._downloader = downloader
+        self._allow_any_url = allow_any_url
 
     def resolve(self, url: str, mode: ResolveMode = ResolveMode.AUTO) -> ResolvedMedia:
-        parsed = classify_url(url)
+        parsed = classify_url(url, allow_any_url=self._allow_any_url)
         target = apply_mode(parsed, mode)
+
+        if parsed.kind is UrlKind.UNKNOWN and target.kind is UrlKind.UNKNOWN:
+            media = self._downloader.resolve_any(target.url)
+            kind = JobKind.PLAYLIST if isinstance(media, PlaylistInfo) else JobKind.VIDEO
+            return replace(media, available_modes=(kind,))
 
         kind = JobKind.VIDEO if target.kind is not UrlKind.PLAYLIST else JobKind.PLAYLIST
         media = self._downloader.resolve(target.url, kind)
 
         if kind is JobKind.VIDEO and not isinstance(media, VideoInfo):
-            raise ResolveFailed("YouTube returned a playlist for a video link.")
+            raise ResolveFailed("The site returned a playlist for a video link.")
         if kind is JobKind.PLAYLIST and not isinstance(media, PlaylistInfo):
-            raise ResolveFailed("YouTube returned a video for a playlist link.")
+            raise ResolveFailed("The site returned a video for a playlist link.")
 
         modes = (JobKind.VIDEO, JobKind.PLAYLIST) if parsed.kind is UrlKind.AMBIGUOUS else (kind,)
 
