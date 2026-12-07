@@ -169,7 +169,7 @@ Public (no token). Minimal; no filesystem paths.
 {
   "status": "ok",
   "app": "stow",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "ytdlp": "2026.12.01",
   "ffmpeg": true,
   "worker": true
@@ -226,7 +226,7 @@ Requires token if configured.
 
 ```json
 {
-  "version": "0.3.0",
+  "version": "0.3.1",
   "ytdlp": "2026.12.01",
   "ffmpeg": true,
   "worker": true,

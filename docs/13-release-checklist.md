@@ -18,10 +18,10 @@
 - [x] Docker app process is non-root (`ps` shows `stow`, not `root`)
 - [x] Image size under 400 MB (339 MB)
 - [x] Standalone Linux x64 build, smoke test, and bundle size under 250 MB
-- [x] Standalone Windows, macOS arm64, and macOS x64 builds from the `v0.3.0` tag
+- [x] Standalone Windows, macOS arm64, and macOS x64 builds from the `v0.3.1` tag
 - [x] Runner labels are current (`windows-latest`, `macos-15`,
       `macos-15-intel`, `ubuntu-22.04`)
-- [x] GitHub Release `v0.3.0` published with all four artifacts
+- [x] GitHub Release `v0.3.1` published with all four artifacts
 - [x] Security review documented in [`10-security-review.md`](10-security-review.md)
 
 ## Local performance spot check (fake backend)
@@ -101,7 +101,7 @@ docker compose down
 make standalone
 
 # Tag after manual sign-off
-git tag -a v0.3.0 -m "Stow 0.3.0"
+git tag -a v0.3.1 -m "Stow 0.3.1"
 git push origin main --tags
 ```
 

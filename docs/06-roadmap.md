@@ -285,7 +285,7 @@ Pick based on real feedback, not speculation:
 
 ---
 
-## Release checklist (v0.3.0)
+## Release checklist (v0.3.1)
 
 - [ ] Version bumped in `pyproject.toml` and `__init__.py`.
 - [ ] Changelog written (user-facing first).
@@ -297,4 +297,4 @@ Pick based on real feedback, not speculation:
 - [ ] README first-run tested on a clean Windows VM (or a friend’s machine).
 - [ ] Third-party notices included.
 - [ ] No secrets, no debug flags, no `STOW_FAKE` default.
-- [ ] Tag `v0.3.0`; GitHub Release published; GHCR image tagged.
+- [ ] Tag `v0.3.1`; GitHub Release published; GHCR image tagged.
