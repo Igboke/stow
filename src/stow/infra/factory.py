@@ -13,4 +13,5 @@ def build_downloader(config: Config) -> Downloader:
         ffmpeg_path=config.ffmpeg_path,
         resolve_timeout=config.resolve_timeout,
         cache_dir=config.data_dir / "yt-dlp-cache",
+        cookies_file=config.cookies_file,
     )

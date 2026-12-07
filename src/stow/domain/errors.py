@@ -99,10 +99,7 @@ class NoMedia(StowError):
     code = ErrorCode.NO_MEDIA
     http_status = 422
     default_message = "No downloadable video was found in that link."
-    default_hint = (
-        "It may be a text or photo post, or media that needs a signed-in session. "
-        "Stow doesn't support cookies yet."
-    )
+    default_hint = "It may be a text or photo post, or media that needs a signed-in session."
 
 
 class FormatUnavailable(StowError):

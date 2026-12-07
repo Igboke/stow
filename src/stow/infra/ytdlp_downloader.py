@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import contextlib
 import logging
+import os
 import shutil
-from collections.abc import Mapping
+import tempfile
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -330,10 +333,14 @@ class YtDlpDownloader:
         ffmpeg_path: str | None = None,
         resolve_timeout: int = 30,
         cache_dir: Path | None = None,
+        cookies_file: Path | None = None,
     ) -> None:
         self._ffmpeg_path = ffmpeg_path
         self._resolve_timeout = resolve_timeout
         self._cache_dir = cache_dir
+        self._cookies_file = Path(cookies_file) if cookies_file is not None else None
+        if self._cookies_file is not None:
+            log.info("Cookie file enabled: %s", self._cookies_file)
 
     def version(self) -> str:
         return str(getattr(yt_dlp.version, "__version__", "unknown"))
@@ -342,6 +349,45 @@ class YtDlpDownloader:
         if self._ffmpeg_path:
             return Path(self._ffmpeg_path).exists()
         return shutil.which("ffmpeg") is not None
+
+    @contextlib.contextmanager
+    def _cookie_snapshot(self) -> Iterator[str | None]:
+        """Yield a disposable private copy of the operator's cookie file.
+
+        yt-dlp writes refreshed cookies back to whatever file it is given, so
+        passing the export directly would rewrite the user's only copy, fail on
+        a read-only mount, and corrupt results when several jobs run at once.
+        Each resolve or download gets its own snapshot instead.
+        """
+        if self._cookies_file is None:
+            yield None
+            return
+        with tempfile.TemporaryDirectory(
+            prefix="stow-cookies-", ignore_cleanup_errors=True
+        ) as directory:
+            snapshot = Path(directory) / "cookies.txt"
+            try:
+                shutil.copyfile(self._cookies_file, snapshot)
+            except OSError as exc:
+                log.warning(
+                    "Cookie file unusable (%s): %s; continuing without cookies",
+                    self._cookies_file,
+                    exc,
+                )
+                yield None
+                return
+            with contextlib.suppress(OSError):
+                # Best effort: Windows ignores POSIX modes, but the temp
+                # directory is already user-private.
+                os.chmod(snapshot, 0o600)
+            yield str(snapshot)
+
+    @contextlib.contextmanager
+    def _open_ydl(self, options: dict[str, Any]) -> Iterator[YoutubeDL]:
+        with self._cookie_snapshot() as cookiefile:
+            merged = {**options, "cookiefile": cookiefile} if cookiefile else options
+            with YoutubeDL(merged) as ydl:
+                yield ydl
 
     def _base_options(self) -> dict[str, Any]:
         options: dict[str, Any] = {
@@ -369,7 +415,7 @@ class YtDlpDownloader:
             options["noplaylist"] = True
 
         try:
-            with YoutubeDL(options) as ydl:
+            with self._open_ydl(options) as ydl:
                 info = ydl.extract_info(url, download=False)
         except Exception as exc:  # yt-dlp uses a broad DownloadError hierarchy
             log.warning("yt-dlp resolve failed for %s: %s", url, exc)
@@ -385,7 +431,7 @@ class YtDlpDownloader:
         options["playlistend"] = PLAYLIST_LIMIT + 1
 
         try:
-            with YoutubeDL(options) as ydl:
+            with self._open_ydl(options) as ydl:
                 info = ydl.extract_info(url, download=False)
         except Exception as exc:  # yt-dlp uses a broad DownloadError hierarchy
             log.warning("yt-dlp resolve failed for %s: %s", url, exc)
@@ -529,7 +575,7 @@ class YtDlpDownloader:
 
         options = self._download_options(request, hook, postprocessor_hook)
         try:
-            with YoutubeDL(options) as ydl:
+            with self._open_ydl(options) as ydl:
                 ydl.download([request.url])
         except DownloadCancelled:
             raise

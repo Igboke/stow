@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Optional cookies for signed-in content.** Set `STOW_COOKIES_FILE` to a
+  Netscape `cookies.txt` exported from your browser and Stow can download
+  content that needs a session: private posts, age-gated videos, and X/Twitter
+  media hidden behind a sensitive-content gate. Off by default, no UI, and
+  unchanged behaviour for anonymous downloads. One file can hold cookies for
+  several sites; yt-dlp sends only the entries matching the site being
+  downloaded.
+- Stow hands yt-dlp a private per-job copy of the cookie file, so the original
+  export is never rewritten by yt-dlp's cookie refresh, read-only mounts work,
+  and concurrent jobs cannot race on the same file. A cookie file that becomes
+  unreadable at runtime degrades to an anonymous download instead of failing.
+
 ## 0.3.1 — 2026-12-07
 
 ### Fixed

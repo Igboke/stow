@@ -259,13 +259,44 @@ archive, Docker pull, or `pip`).
 
 ---
 
+## ADR-014 — Cookies as an opt-in file, never a UI feature
+
+**Status:** accepted (post-v0.3.1)
+
+**Context:** Gated content (X/Twitter sensitive posts, private videos, some
+TikTok links) needs a signed-in session. yt-dlp supports two mechanisms:
+`cookiesfrombrowser` (reads a local browser profile) and `cookiefile` (a
+Netscape `cookies.txt`). Browser-profile access cannot work inside Docker or a
+standalone bundle, and it is OS/browser specific.
+
+**Decision:** Support `cookiefile` only, exposed as `STOW_COOKIES_FILE`. There is
+no upload endpoint and no settings UI, so Stow never becomes a credential
+store. Each resolve/download gets a private temp copy of the file; yt-dlp's
+refreshed-cookie write-back lands in that copy, never in the operator's export.
+A missing or unreadable file degrades to anonymous downloads instead of failing
+the job. Startup validation rejects a path that does not exist, because a typo
+would otherwise only show up as an unexplained gated-content error.
+
+**Consequences:**
+
+- Basic users never see cookies; public downloads are unchanged.
+- One file can serve many sites; yt-dlp filters by domain automatically.
+- Cookie refresh does not persist back to the source, so an operator may need to
+  re-export occasionally. That is preferable to rewriting their only copy or
+  racing across concurrent jobs.
+- Docker users place the file under the mounted data directory.
+- No cross-site cookie leakage: the jar only sends cookies whose domain matches
+  the URL being downloaded.
+
+---
+
 ## Open questions
 
 | # | Question | Proposed default | Decide by |
 |---|---|---|---|
 | 1 | Product name | “Stow” (working title) | Before M4 |
 | 2 | Windows-only first release? | Build all three, but test Windows first | M7 |
-| 3 | Cookies upload in MVP? | Defer; add on first real need | M8 |
+| 3 | Cookies upload in MVP? | Decided: no UI; opt-in `STOW_COOKIES_FILE` (ADR-014) | Done |
 | 4 | Library layout | Flat root; playlist subfolders | M1 |
 | 5 | Audio default | M4A (no re-encode) | M1 |
 | 6 | Default port | 8080, auto-fallback standalone | M1 |

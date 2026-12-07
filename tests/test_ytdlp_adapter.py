@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -263,7 +265,7 @@ def test_new_error_hints_are_user_actionable() -> None:
     no_media = map_ytdlp_error(DownloadError("No video could be found in this tweet"))
     assert isinstance(no_media, NoMedia)
     assert no_media.hint is not None
-    assert "cookies" in no_media.hint
+    assert "signed-in session" in no_media.hint
 
     fmt = map_ytdlp_error(DownloadError("Requested format is not available"))
     assert isinstance(fmt, FormatUnavailable)
@@ -395,3 +397,104 @@ def test_resolve_any_detects_video_and_playlist(monkeypatch: pytest.MonkeyPatch)
     playlist = downloader.resolve_any("https://vimeo.com/playlist/123")
     assert video.title == "A video title"
     assert playlist.title == "Playlist title"
+
+
+COOKIE_TEXT = "# Netscape HTTP Cookie File\n.x.com\tTRUE\t/\tTRUE\t0\tauth_token\tsecret\n"
+
+
+def capturing_ydl(captured: dict[str, Any]) -> type:
+    """Build a YoutubeDL stand-in that records the options it receives."""
+
+    class FakeYoutubeDL:
+        def __init__(self, options: dict[str, Any]) -> None:
+            captured["options"] = options
+            captured["cookiefile"] = options.get("cookiefile")
+            if captured["cookiefile"] is not None:
+                path = Path(captured["cookiefile"])
+                captured["snapshot_text"] = path.read_text(encoding="utf-8")
+                captured["snapshot_mode"] = path.stat().st_mode & 0o777
+                captured["snapshot_exists_during"] = path.exists()
+
+        def __enter__(self) -> FakeYoutubeDL:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+        def extract_info(self, url: str, download: bool = False) -> dict[str, Any]:
+            return VIDEO_INFO
+
+    return FakeYoutubeDL
+
+
+def test_cookies_are_passed_as_a_disposable_snapshot(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    captured: dict[str, Any] = {}
+    source = tmp_path / "cookies.txt"
+    source.write_text(COOKIE_TEXT, encoding="utf-8")
+
+    monkeypatch.setattr(ytdlp_downloader, "YoutubeDL", capturing_ydl(captured))
+    YtDlpDownloader(cookies_file=source)._extract("https://x.com/a/status/1", JobKind.VIDEO)
+
+    snapshot = Path(captured["cookiefile"])
+    assert snapshot != source
+    assert captured["snapshot_text"] == COOKIE_TEXT
+    assert captured["snapshot_exists_during"] is True
+    assert snapshot.exists() is False
+    # The user's export is never handed to yt-dlp, so it is never rewritten.
+    assert source.read_text(encoding="utf-8") == COOKIE_TEXT
+
+
+def test_cookie_snapshot_is_private(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    if os.name != "posix":
+        pytest.skip("POSIX file modes are not meaningful on this platform")
+    captured: dict[str, Any] = {}
+    source = tmp_path / "cookies.txt"
+    source.write_text(COOKIE_TEXT, encoding="utf-8")
+
+    monkeypatch.setattr(ytdlp_downloader, "YoutubeDL", capturing_ydl(captured))
+    YtDlpDownloader(cookies_file=source)._extract("https://x.com/a/status/1", JobKind.VIDEO)
+    assert captured["snapshot_mode"] == 0o600
+
+
+def test_read_only_cookie_file_still_resolves(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    if os.name != "posix":
+        pytest.skip("POSIX file modes are not meaningful on this platform")
+    captured: dict[str, Any] = {}
+    source = tmp_path / "cookies.txt"
+    source.write_text(COOKIE_TEXT, encoding="utf-8")
+    source.chmod(0o400)
+    try:
+        monkeypatch.setattr(ytdlp_downloader, "YoutubeDL", capturing_ydl(captured))
+        YtDlpDownloader(cookies_file=source)._extract("https://x.com/a/status/1", JobKind.VIDEO)
+    finally:
+        source.chmod(0o600)
+    assert captured["snapshot_text"] == COOKIE_TEXT
+
+
+def test_missing_cookie_file_degrades_to_no_cookies(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    captured: dict[str, Any] = {}
+    source = tmp_path / "cookies.txt"
+    source.write_text(COOKIE_TEXT, encoding="utf-8")
+    downloader = YtDlpDownloader(cookies_file=source)
+    source.unlink()
+
+    monkeypatch.setattr(ytdlp_downloader, "YoutubeDL", capturing_ydl(captured))
+    info = downloader._extract("https://x.com/a/status/1", JobKind.VIDEO)
+
+    assert info["id"] == VIDEO_INFO["id"]
+    assert "cookiefile" not in captured["options"]
+
+
+def test_no_cookie_file_means_no_cookiefile_option(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict[str, Any] = {}
+    monkeypatch.setattr(ytdlp_downloader, "YoutubeDL", capturing_ydl(captured))
+    YtDlpDownloader()._extract("https://x.com/a/status/1", JobKind.VIDEO)
+    assert "cookiefile" not in captured["options"]

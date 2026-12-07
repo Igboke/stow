@@ -59,11 +59,28 @@ To use a published image, set `STOW_IMAGE` in `.env` and run
 YouTube asked for a sign-in check. Wait a moment and retry. If it persists,
 update Stow/yt-dlp first; YouTube changes break old yt-dlp builds regularly.
 
-### `private`, `age_restricted`, or `unavailable`
+### `private`, `age_restricted`, `no_media`, or `unavailable`
 
 Stow does not bypass access controls. Private, members-only, and many
-age-restricted videos require cookies/sign-in, which are not supported yet. Use
-content you have access to and the rights to download.
+age-restricted videos need a signed-in session. You can supply one as an
+advanced, opt-in step:
+
+1. In a browser where you are signed in, export the site's cookies as a
+   Netscape `cookies.txt` (browser extensions such as "Get cookies.txt
+   LOCALLY" do this; keep the file private).
+2. Point Stow at it: `STOW_COOKIES_FILE=/path/to/cookies.txt`. For Docker, put
+   the file in the mounted data directory and set
+   `STOW_COOKIES_FILE=/data/cookies.txt`; it must be readable by the container
+   user (`STOW_UID`, `1000` by default) and can be mounted read-only.
+3. Restart Stow, then retry the download.
+
+Stow copies the file for each job, so your export is never modified. One file
+can hold cookies for several sites; yt-dlp only sends the entries that match the
+site being downloaded. Leave YouTube cookies out unless anonymous downloads are
+already failing, since stale YouTube cookies can make working downloads start
+to fail. Cookies expire or are revoked when you sign out, so re-export when
+gated links start failing again. Use content you have access to and the rights
+to download.
 
 ### A non-YouTube link is rejected
 
@@ -80,11 +97,13 @@ causes:
 
 - The post is text or photos only.
 - The site hides the media behind a login, age confirmation, or
-  sensitive-content setting. This is common on X/Twitter; Stow does not send
-  cookies yet, so those posts cannot be fetched.
+  sensitive-content setting. This is common on X/Twitter. Setting
+  `STOW_COOKIES_FILE` (see above) usually fixes it, if the signed-in account is
+  allowed to view that content.
 - The extractor is stale. Update yt-dlp and try again.
 
-Retrying will not help if the content itself requires a signed-in session.
+Retrying will not help if the content itself requires a signed-in session and
+no cookie file is configured.
 
 ### `format_unavailable`: “The site didn't offer a matching quality”
 

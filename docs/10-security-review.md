@@ -159,11 +159,15 @@ API, unsafe filesystem writes, and accidental network exposure.
 
 ## Residual risks and follow-ups
 
-- Age-restricted/private videos are not solved. Cookie upload was not approved;
-  those videos fail with a mapped error. The same applies to X/Twitter posts
-  that hide adult or sensitive media behind a signed-in session: with
-  `STOW_ALLOW_ANY_URL=1`, the extractor reports no video and Stow returns
-  `no_media`.
+- Age-restricted/private videos are unsolved by default. Those links fail with
+  a mapped error. An operator can opt into a Netscape `cookies.txt` with
+  `STOW_COOKIES_FILE`, which lets yt-dlp reuse an existing signed-in session.
+  Stow treats that file as a bearer secret: it is read once per job into a
+  private temp snapshot, the contents are never logged or returned by the API,
+  and the original is never rewritten (yt-dlp's cookie refresh goes to the
+  snapshot). There is no upload UI, so the file must be placed on disk by
+  someone with filesystem access. Without it, X/Twitter posts that hide adult or
+  sensitive media still return `no_media`.
 - Token-in-query download links can appear in browser history or logs. Header
   auth is used for API calls; query auth is only for direct download links. The
   desktop launch URL also carries the token once; the page strips it from the

@@ -44,6 +44,8 @@ def test_paths_derive_from_data_dir(tmp_path: Path) -> None:
 
 
 def test_env_overrides(tmp_path: Path) -> None:
+    cookies = tmp_path / "cookies.txt"
+    cookies.write_text("# Netscape HTTP Cookie File\n", encoding="utf-8")
     config = Config.from_env(
         {
             "STOW_HOST": "127.0.0.1",
@@ -56,6 +58,7 @@ def test_env_overrides(tmp_path: Path) -> None:
             "STOW_ALLOW_ANY_URL": "yes",
             "STOW_ALLOW_UNAUTHENTICATED_BIND": "1",
             "STOW_FFMPEG": "/usr/bin/ffmpeg",
+            "STOW_COOKIES_FILE": str(cookies),
             "STOW_LOG_LEVEL": "debug",
             "STOW_FAKE": "1",
             "STOW_FAKE_DELAY": "0.25",
@@ -70,11 +73,22 @@ def test_env_overrides(tmp_path: Path) -> None:
     assert config.allow_any_url is True
     assert config.allow_unauthenticated_bind is True
     assert config.ffmpeg_path == "/usr/bin/ffmpeg"
+    assert config.cookies_file == cookies
     assert config.log_level == "DEBUG"
     assert config.fake_downloader is True
     assert config.fake_delay == 0.25
     assert config.worker_enabled is False
     assert config.resolve_timeout == 45
+
+
+def test_cookies_file_is_optional(tmp_path: Path) -> None:
+    assert make_config(tmp_path).cookies_file is None
+    assert Config.from_env({"STOW_COOKIES_FILE": "  "}).cookies_file is None
+
+
+def test_missing_cookies_file_is_rejected(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="STOW_COOKIES_FILE"):
+        make_config(tmp_path, cookies_file=tmp_path / "absent.txt")
 
 
 def test_empty_env_values_fall_back_to_defaults(tmp_path: Path) -> None:

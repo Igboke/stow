@@ -193,6 +193,9 @@ Also test Unicode/IDN homographs, uppercase hosts, trailing dots, and URLs with 
 - Flat playlist does not resolve every entry (assert one extract call).
 - Ambiguous URL returns both `video` and `playlist` options.
 - yt-dlp errors map to domain errors with user-safe messages.
+- `STOW_COOKIES_FILE` is passed to both resolve and download as a temp snapshot;
+  the source export is byte-identical afterwards; POSIX snapshots are `0600`; a
+  read-only source still works; a missing file falls back to no `cookiefile`.
 
 ---
 

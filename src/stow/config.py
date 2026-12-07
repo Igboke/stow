@@ -99,6 +99,18 @@ def normalize_public_host(value: str | None) -> str | None:
     return host.lower()
 
 
+def _cookies_file(path: Path) -> Path:
+    """Validate an operator-supplied Netscape cookie file.
+
+    Failing at startup is deliberate: a typo in `STOW_COOKIES_FILE` would
+    otherwise surface much later as an unexplained "private" or "no media"
+    download failure.
+    """
+    if not path.is_file():
+        raise ConfigError(f"STOW_COOKIES_FILE points to a missing file: {path}")
+    return path
+
+
 def is_loopback(host: str) -> bool:
     """True for addresses that only accept local connections."""
     normalized = host.strip().lower()
@@ -133,6 +145,7 @@ class Config:
     allow_any_url: bool = False
     allow_unauthenticated_bind: bool = False
     ffmpeg_path: str | None = None
+    cookies_file: Path | None = None
     worker_enabled: bool = True
     log_level: str = "INFO"
     fake_downloader: bool = False
@@ -147,6 +160,10 @@ class Config:
         object.__setattr__(self, "token", token)
         object.__setattr__(self, "public_host", normalize_public_host(self.public_host))
         object.__setattr__(self, "log_level", normalize_level(self.log_level))
+        if self.cookies_file is not None:
+            object.__setattr__(
+                self, "cookies_file", _cookies_file(Path(self.cookies_file).expanduser())
+            )
 
         if not 0 <= self.port <= 65535:
             raise ConfigError("STOW_PORT must be between 0 and 65535.")
@@ -191,6 +208,9 @@ class Config:
             allow_any_url=parse_bool(_env(source, "STOW_ALLOW_ANY_URL")),
             allow_unauthenticated_bind=parse_bool(_env(source, "STOW_ALLOW_UNAUTHENTICATED_BIND")),
             ffmpeg_path=_env(source, "STOW_FFMPEG"),
+            cookies_file=(
+                Path(cookies) if (cookies := _env(source, "STOW_COOKIES_FILE")) else None
+            ),
             worker_enabled=parse_bool(_env(source, "STOW_WORKER"), default=True),
             log_level=_env(source, "STOW_LOG_LEVEL") or "INFO",
             fake_downloader=parse_bool(_env(source, "STOW_FAKE")),

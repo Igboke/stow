@@ -542,7 +542,10 @@ Raw exception text is logged, never shown verbatim (it can contain paths/URLs). 
 
 - No `shell=True`, no user-controlled command arguments. yt-dlp is called through its Python API; format selectors are validated.
 - Non-root user in Docker; `no-new-privileges`.
-- No secrets in logs. Cookies (future) are stored in the data dir and never returned by the API.
+- No secrets in logs. A cookie file is optional and advanced; Stow copies it to
+  a private per-job snapshot, never logs its contents, and never returns it. yt-dlp
+  writes refreshed cookies into that snapshot only, so the operator's export is
+  never rewritten.
 
 ---
 
@@ -558,6 +561,7 @@ Raw exception text is logged, never shown verbatim (it can contain paths/URLs). 
 | `STOW_DATA_DIR` | platform default | SQLite, archives, logs, cookies |
 | `STOW_DOWNLOAD_DIR` | platform default | Finished media |
 | `STOW_FFMPEG` | bundled/`ffmpeg` | ffmpeg binary |
+| `STOW_COOKIES_FILE` | empty | Optional Netscape `cookies.txt` for content that needs a signed-in session. Copied per job; never modified and never returned by the API |
 | `STOW_MAX_JOBS` | `1` | Concurrent worker jobs |
 | `STOW_WORKER` | `1` | Set `0` to disable the worker (tests/tools) |
 | `STOW_ALLOW_ANY_URL` | `0` | Accept public URLs for other yt-dlp sites; still blocks private/local targets |

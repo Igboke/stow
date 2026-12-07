@@ -642,8 +642,9 @@ curl -OJ http://127.0.0.1:8080/api/library/<id>/file
 
 ## Future endpoints (not in v0.1)
 
-- `POST /api/settings/cookies` — upload a Netscape cookies file (multipart).
-- `DELETE /api/settings/cookies`.
+- `POST /api/settings/cookies` — not planned. Cookie support is opt-in through
+  `STOW_COOKIES_FILE` so it never becomes a credential-upload surface.
+- `DELETE /api/settings/cookies` — not planned.
 - `PATCH /api/settings` — `skip_existing`, `max_jobs`.
 - `POST /api/jobs/:id/pause` / `resume` (yt-dlp resume is file-based; pausing is not trivial).
 - `GET /api/library/:id/thumbnail` — cached thumbnail for the library.
