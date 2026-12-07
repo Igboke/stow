@@ -120,8 +120,8 @@ Also test Unicode/IDN homographs, uppercase hosts, trailing dots, and URLs with 
 ### Format presets (`domain/formats.py`)
 
 - `BEST` → `bestvideo+bestaudio/best`
-- `1080` → `bestvideo[height<=1080]+bestaudio/best[height<=1080]`
-- `720`, `480` similarly.
+- `1080` → `bestvideo[height<=1080]+bestaudio/best[height<=1080]/best`
+- `720`, `480` similarly, each ending in `/best` so generic sites without height metadata still select a format.
 - `AUDIO` → `bestaudio/best` + `FFmpegExtractAudio` (`m4a`).
 - `CUSTOM` requires a non-empty, validated selector.
 - Reject selectors containing shell metacharacters, newlines, or option-like prefixes.

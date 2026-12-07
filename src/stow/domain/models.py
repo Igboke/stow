@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -28,6 +29,13 @@ def _has(value: str | None) -> bool:
     return value not in (None, "", "none")
 
 
+_DIMENSIONS_RE = re.compile(r"^\d{2,5}x\d{2,5}$")
+
+
+def _has_dimensions(value: str | None) -> bool:
+    return value is not None and _DIMENSIONS_RE.fullmatch(value) is not None
+
+
 @dataclass(frozen=True, slots=True)
 class FormatInfo:
     """A normalized subset of one yt-dlp format."""
@@ -44,7 +52,9 @@ class FormatInfo:
 
     @property
     def is_audio_only(self) -> bool:
-        return not _has(self.vcodec) and _has(self.acodec)
+        # Some HLS extractors report audio tracks without an acodec value but
+        # do set resolution to "audio only".
+        return not _has(self.vcodec) and (_has(self.acodec) or self.resolution == "audio only")
 
     @property
     def is_video_only(self) -> bool:
@@ -52,7 +62,11 @@ class FormatInfo:
 
     @property
     def is_progressive(self) -> bool:
-        return _has(self.vcodec) and _has(self.acodec)
+        if _has(self.vcodec) and _has(self.acodec):
+            return True
+        # yt-dlp leaves both codecs unset for some combined HTTP formats. A
+        # dimension-shaped resolution still tells us it carries video.
+        return not _has(self.vcodec) and not _has(self.acodec) and _has_dimensions(self.resolution)
 
 
 @dataclass(frozen=True, slots=True)

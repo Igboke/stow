@@ -190,6 +190,24 @@ def test_generic_urls_allow_http_and_standard_ports() -> None:
     assert parsed.url == "http://example.com/watch?id=1"
 
 
+def test_generic_x_links_drop_share_tracking_params() -> None:
+    parsed = classify_url(
+        "https://x.com/example/status/123?a=abc&s=20#fragment",
+        allow_any_url=True,
+        resolver=public_host,
+    )
+    assert parsed.url == "https://x.com/example/status/123"
+
+
+def test_generic_non_x_links_keep_query_params() -> None:
+    parsed = classify_url(
+        "https://vimeo.com/12345?share=copy",
+        allow_any_url=True,
+        resolver=public_host,
+    )
+    assert parsed.url == "https://vimeo.com/12345?share=copy"
+
+
 @pytest.mark.parametrize(
     "raw",
     [

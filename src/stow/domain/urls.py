@@ -41,6 +41,11 @@ _LOCAL_SUFFIXES = (
     ".home.arpa",
     ".lan",
 )
+# X/Twitter share links carry tracking parameters that do not affect the
+# status page. Drop them so logs, archives, and job rows stay readable.
+_QUERYLESS_HOSTS = frozenset(
+    {"x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com"}
+)
 _GENERIC_FAIL = "That link isn't a supported video page."
 _GENERIC_HINT = "Paste a link to a video or playlist on a supported site."
 
@@ -305,7 +310,8 @@ def classify_url(
         _fail("That link isn't a YouTube video or playlist.")
 
     _guard_generic_host(host, resolver or _resolve_host)
-    normalized = urlunsplit((scheme, host, path, parts.query, ""))
+    query_string = "" if host in _QUERYLESS_HOSTS else parts.query
+    normalized = urlunsplit((scheme, host, path, query_string, ""))
     return ParsedUrl(UrlKind.UNKNOWN, normalized)
 
 

@@ -159,8 +159,11 @@ API, unsafe filesystem writes, and accidental network exposure.
 
 ## Residual risks and follow-ups
 
-- Age-restricted/private videos are not solved in v0.1.0. Cookie upload was not
-  approved; those videos will fail with a mapped error.
+- Age-restricted/private videos are not solved. Cookie upload was not approved;
+  those videos fail with a mapped error. The same applies to X/Twitter posts
+  that hide adult or sensitive media behind a signed-in session: with
+  `STOW_ALLOW_ANY_URL=1`, the extractor reports no video and Stow returns
+  `no_media`.
 - Token-in-query download links can appear in browser history or logs. Header
   auth is used for API calls; query auth is only for direct download links. The
   desktop launch URL also carries the token once; the page strips it from the

@@ -18,6 +18,8 @@ from stow.domain.errors import (
     DownloadFailed,
     FfmpegMissing,
     Forbidden,
+    FormatUnavailable,
+    NoMedia,
     PrivateVideo,
     ResolveFailed,
     StowError,
@@ -273,7 +275,27 @@ _ERROR_MARKERS: tuple[tuple[tuple[str, ...], type[StowError]], ...] = (
         ),
         Unavailable,
     ),
+    (
+        (
+            "no video could be found",
+            "no video found",
+            "no downloadable video",
+            "no media found",
+            "there are no videos",
+        ),
+        NoMedia,
+    ),
     (("unsupported url", "no suitable extractor", "is not a valid url"), UnsupportedUrl),
+    (
+        (
+            "requested format is not available",
+            "requested downloading of video is not available",
+            "no video formats found",
+            "no formats found",
+            "format is not available",
+        ),
+        FormatUnavailable,
+    ),
     (("no space left", "enospc", "disk full", "not enough space"), DiskFull),
     (("403", "forbidden"), Forbidden),
     (("ffmpeg", "ffprobe"), FfmpegMissing),
@@ -328,6 +350,9 @@ class YtDlpDownloader:
             "skip_download": True,
             "socket_timeout": self._resolve_timeout,
             "noprogress": True,
+            # Route extractor diagnostics through Stow's logger instead of
+            # letting yt-dlp write raw ERROR lines to stderr.
+            "logger": _YtDlpLogger(),
         }
         if self._cache_dir is not None:
             options["cachedir"] = str(self._cache_dir)

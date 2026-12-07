@@ -55,6 +55,8 @@ class ErrorCode(StrEnum):
     DISK_FULL = "disk_full"
     RESOLVE_FAILED = "resolve_failed"
     DOWNLOAD_FAILED = "download_failed"
+    NO_MEDIA = "no_media"
+    FORMAT_UNAVAILABLE = "format_unavailable"
     INTERRUPTED = "interrupted"
     INVALID_QUALITY = "invalid_quality"
     INVALID_PLAYLIST_ITEMS = "invalid_playlist_items"

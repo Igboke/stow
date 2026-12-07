@@ -21,15 +21,15 @@ from stow.domain.models import FormatInfo
         (QualityPreset.BEST, "bestvideo+bestaudio/best"),
         (
             QualityPreset.P1080,
-            "bestvideo[height<=1080]+bestaudio/best[height<=1080]",
+            "bestvideo[height<=1080]+bestaudio/best[height<=1080]/best",
         ),
         (
             QualityPreset.P720,
-            "bestvideo[height<=720]+bestaudio/best[height<=720]",
+            "bestvideo[height<=720]+bestaudio/best[height<=720]/best",
         ),
         (
             QualityPreset.P480,
-            "bestvideo[height<=480]+bestaudio/best[height<=480]",
+            "bestvideo[height<=480]+bestaudio/best[height<=480]/best",
         ),
         (QualityPreset.AUDIO, "bestaudio/best"),
     ],
@@ -177,3 +177,34 @@ def test_build_presets_with_no_video_formats() -> None:
     formats = (_format("140", None, video="none", audio="a", size=10),)
     presets = {preset.id: preset for preset in build_presets(formats)}
     assert presets[QualityPreset.BEST].filesize is None
+
+
+def test_build_presets_handles_unknown_codecs_and_audio_resolution() -> None:
+    # X/Twitter exposes progressive HTTP formats without codec fields and HLS
+    # audio tracks whose resolution is "audio only".
+    formats = (
+        FormatInfo(
+            id="http-2176",
+            ext="mp4",
+            resolution="720x1280",
+            height=1280,
+            filesize=100,
+        ),
+        FormatInfo(
+            id="http-950",
+            ext="mp4",
+            resolution="480x852",
+            height=852,
+            filesize=50,
+        ),
+        FormatInfo(
+            id="hls-audio-128000-Audio",
+            ext="mp4",
+            resolution="audio only",
+            filesize=10,
+        ),
+    )
+    presets = {preset.id: preset for preset in build_presets(formats)}
+    assert presets[QualityPreset.BEST].filesize == 110
+    assert presets[QualityPreset.P1080].filesize == 60
+    assert presets[QualityPreset.AUDIO].filesize == 10

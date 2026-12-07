@@ -9,10 +9,11 @@ class StowError(Exception):
     code: ErrorCode = ErrorCode.INTERNAL_ERROR
     http_status: int = 500
     default_message: str = "Something went wrong."
+    default_hint: str | None = None
 
     def __init__(self, message: str | None = None, *, hint: str | None = None) -> None:
         self.message = message or self.default_message
-        self.hint = hint
+        self.hint = hint or self.default_hint
         super().__init__(self.message)
 
     def to_dict(self) -> dict[str, str]:
@@ -92,6 +93,26 @@ class DownloadFailed(StowError):
     code = ErrorCode.DOWNLOAD_FAILED
     http_status = 422
     default_message = "The download failed. Check your connection and retry."
+
+
+class NoMedia(StowError):
+    code = ErrorCode.NO_MEDIA
+    http_status = 422
+    default_message = "No downloadable video was found in that link."
+    default_hint = (
+        "It may be a text or photo post, or media that needs a signed-in session. "
+        "Stow doesn't support cookies yet."
+    )
+
+
+class FormatUnavailable(StowError):
+    code = ErrorCode.FORMAT_UNAVAILABLE
+    http_status = 422
+    default_message = "The site didn't offer a matching quality."
+    default_hint = (
+        "Start a new download with Best available or a lower quality. "
+        "If Best available also fails, this site may not be supported."
+    )
 
 
 class InvalidQuality(StowError):

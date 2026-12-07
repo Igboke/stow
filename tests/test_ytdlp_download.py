@@ -11,6 +11,7 @@ from stow.domain.errors import (
     DiskFull,
     DownloadCancelled,
     DownloadFailed,
+    FormatUnavailable,
     ResolveFailed,
 )
 from stow.domain.models import DownloadOptions, DownloadRequest, ProgressUpdate
@@ -294,6 +295,22 @@ def test_download_error_is_mapped_to_download_failed(
     install_fake(monkeypatch, behavior)
     with pytest.raises(DownloadFailed):
         YtDlpDownloader().download(make_request(tmp_path), lambda update: None, lambda: False)
+
+
+def test_format_error_is_mapped_to_format_unavailable(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def behavior(fake: FakeYoutubeDL) -> None:
+        raise RuntimeError(
+            "ERROR: [twitter] 123: Requested format is not available. "
+            "Use --list-formats for a list of available formats"
+        )
+
+    install_fake(monkeypatch, behavior)
+    with pytest.raises(FormatUnavailable) as excinfo:
+        YtDlpDownloader().download(make_request(tmp_path), lambda update: None, lambda: False)
+    assert "matching quality" in excinfo.value.message
+    assert excinfo.value.hint
 
 
 def test_disk_full_error_is_mapped(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

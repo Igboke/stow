@@ -75,7 +75,10 @@ def selector_for(quality: QualityPreset, custom_format: str | None = None) -> st
     height = _HEIGHTS.get(quality)
     if height is None:
         raise InvalidQuality(f"Unknown quality preset: {quality!r}.")
-    return f"bestvideo[height<={height}]+bestaudio/best[height<={height}]"
+    # End with a plain "best" fallback: generic sites (for example X/Twitter)
+    # can omit height metadata entirely, which would otherwise make every
+    # height-filtered selector match nothing.
+    return f"bestvideo[height<={height}]+bestaudio/best[height<={height}]/best"
 
 
 def validate_quality(quality: QualityPreset, custom_format: str | None = None) -> None:
@@ -142,7 +145,7 @@ def _best_video(fmts: list[FormatInfo], max_height: int | None = None) -> Format
     videos = [
         fmt
         for fmt in fmts
-        if fmt.vcodec not in (None, "", "none")
+        if (fmt.is_video_only or fmt.is_progressive)
         and (max_height is None or (fmt.height is not None and fmt.height <= max_height))
     ]
     if not videos:
@@ -151,11 +154,7 @@ def _best_video(fmts: list[FormatInfo], max_height: int | None = None) -> Format
 
 
 def _best_audio(fmts: list[FormatInfo]) -> FormatInfo | None:
-    audios = [
-        fmt
-        for fmt in fmts
-        if fmt.vcodec in (None, "", "none") and fmt.acodec not in (None, "", "none")
-    ]
+    audios = [fmt for fmt in fmts if fmt.is_audio_only]
     if not audios:
         return None
     return max(audios, key=lambda fmt: _known_size(fmt) or 0)

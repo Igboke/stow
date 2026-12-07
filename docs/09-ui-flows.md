@@ -216,7 +216,9 @@ Errors appear in context, never as a generic toast alone.
 |---|---|---|
 | Invalid URL | Under intake | “That link isn’t a YouTube video or playlist.” + hint |
 | Resolve failure | Under intake | Mapped message (private/unavailable/bot check) + **Try again** |
+| No downloadable media | Under intake | “No downloadable video was found in that link.” + edit hint (text/photo post or sign-in required) |
 | Job failure | In the queue row | Mapped message + **Retry** |
+| Quality unavailable | In the queue row | “The site didn’t offer a matching quality.” + choose Best/lower quality |
 | Disk full | Above library + job row | “There isn’t enough space. Free some disk and retry.” |
 | ffmpeg missing | Persistent banner under header | “Video merging is unavailable. Reinstall Stow.” |
 | Worker down | Persistent banner | “The download service isn’t running. Restart Stow.” |

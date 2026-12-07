@@ -73,6 +73,25 @@ rejects `localhost`, `.local`/`.internal` names, IP literals, and hosts that
 resolve to private addresses. The site must also have a working yt-dlp
 extractor.
 
+### `no_media`: “No downloadable video was found”
+
+The extractor resolved the page but found nothing it can download. Common
+causes:
+
+- The post is text or photos only.
+- The site hides the media behind a login, age confirmation, or
+  sensitive-content setting. This is common on X/Twitter; Stow does not send
+  cookies yet, so those posts cannot be fetched.
+- The extractor is stale. Update yt-dlp and try again.
+
+Retrying will not help if the content itself requires a signed-in session.
+
+### `format_unavailable`: “The site didn't offer a matching quality”
+
+The requested preset filtered out every stream. Choose **Best available** or a
+lower quality and start a new download. If Best available also fails, the site's
+formats are not compatible with Stow yet; include the link in a bug report.
+
 ### Check for updates fails
 
 The check needs outbound HTTPS access to `api.github.com` and `pypi.org`. A

@@ -454,6 +454,7 @@ CREATE TABLE settings (
 
 - **Single video template:** `%(title)s [%(id)s].%(ext)s`
 - **Playlist template:** `%(playlist_title)s/%(playlist_index)02d - %(title)s [%(id)s].%(ext)s`
+- **Height presets:** `bestvideo[height<=N]+bestaudio/best[height<=N]/best`. The trailing `best` keeps generic sites working when they omit height metadata or expose only progressive formats.
 - **Audio preset:** `format="bestaudio/best"` + `FFmpegExtractAudio` (`preferredcodec="m4a"`, `preferredquality="0"`). MP3 is a later option.
 - **Custom format:** raw yt-dlp selector, validated against a conservative regex (`[A-Za-z0-9+_./\[\]=<>:-]+`) to avoid option injection.
 - **ffmpeg:** resolved from `STOW_FFMPEG` or the bundled binary; the adapter checks `ffmpeg -version` at startup and reports `ffmpeg: false` in `/api/health` if missing.
@@ -464,14 +465,16 @@ CREATE TABLE settings (
 |---|---|---|
 | `Unsupported URL` | `unsupported_url` | “That link isn’t a YouTube video or playlist.” |
 | `Video unavailable` | `unavailable` | “YouTube says this video is unavailable.” |
+| `No video could be found` | `no_media` | “No downloadable video was found in that link.” (text/photo post or login-gated media) |
 | `Private video` | `private` | “This video is private. You’ll need access to it.” |
 | `Sign in to confirm` | `bot_check` | “YouTube asked for a sign-in check. Try again, or update Stow.” |
+| `Requested format is not available` | `format_unavailable` | “The site didn’t offer a matching quality.” |
 | `403` / `Forbidden` | `forbidden` | “YouTube refused the download. Try again in a moment.” |
 | `ffmpeg` missing | `ffmpeg_missing` | “The video merger is missing. Reinstall Stow.” |
 | Disk full / `ENOSPC` | `disk_full` | “There isn’t enough space. Free some disk and retry.” |
 | Anything else | `download_failed` | “The download failed. Check your connection and retry.” |
 
-Raw exception text is logged, never shown verbatim (it can contain paths/URLs).
+Raw exception text is logged, never shown verbatim (it can contain paths/URLs). Resolve and download both install the adapter logger, so yt-dlp diagnostics are formatted by Stow instead of printing raw `ERROR:` lines to stderr.
 
 ---
 

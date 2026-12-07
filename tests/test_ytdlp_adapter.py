@@ -11,12 +11,15 @@ from stow.domain.errors import (
     BotCheck,
     FfmpegMissing,
     Forbidden,
+    FormatUnavailable,
+    NoMedia,
     PrivateVideo,
     ResolveFailed,
     Unavailable,
     UnsupportedUrl,
     UpstreamTimeout,
 )
+from stow.infra import ytdlp_downloader
 from stow.infra.ytdlp_downloader import (
     YtDlpDownloader,
     best_thumbnail,
@@ -228,6 +231,15 @@ def test_normalize_playlist_empty() -> None:
         ("This video is age-restricted", AgeRestricted),
         ("HTTP Error 403: Forbidden", Forbidden),
         ("Unsupported URL: https://example.com", UnsupportedUrl),
+        (
+            "ERROR: [twitter] 123: No video could be found in this tweet",
+            NoMedia,
+        ),
+        (
+            "ERROR: [twitter] 123: Requested format is not available. "
+            "Use --list-formats for a list of available formats",
+            FormatUnavailable,
+        ),
         ("ffmpeg not found", FfmpegMissing),
         ("Read operation timed out", UpstreamTimeout),
         ("Something exploded", ResolveFailed),
@@ -245,6 +257,18 @@ def test_error_mapping_reads_cause() -> None:
             raise DownloadError("unable to download") from cause
     except DownloadError as exc:
         assert isinstance(map_ytdlp_error(exc), UpstreamTimeout)
+
+
+def test_new_error_hints_are_user_actionable() -> None:
+    no_media = map_ytdlp_error(DownloadError("No video could be found in this tweet"))
+    assert isinstance(no_media, NoMedia)
+    assert no_media.hint is not None
+    assert "cookies" in no_media.hint
+
+    fmt = map_ytdlp_error(DownloadError("Requested format is not available"))
+    assert isinstance(fmt, FormatUnavailable)
+    assert fmt.hint is not None
+    assert "Best available" in fmt.hint
 
 
 def test_version_and_ffmpeg_detection() -> None:
@@ -274,6 +298,71 @@ def test_resolve_dispatches_on_kind(monkeypatch: pytest.MonkeyPatch) -> None:
         ("https://www.youtube.com/watch?v=dQw4w9WgXcQ", JobKind.VIDEO),
         ("https://www.youtube.com/playlist?list=PL1", JobKind.PLAYLIST),
     ]
+
+
+def test_normalize_video_keeps_x_formats_without_codec_fields() -> None:
+    info = {
+        "id": "2129536793515077632",
+        "title": "X video",
+        "formats": [
+            {
+                "format_id": "hls-audio-128000-Audio",
+                "ext": "mp4",
+                "resolution": "audio only",
+                "vcodec": "none",
+                "acodec": None,
+                "filesize_approx": 1_600_000,
+            },
+            {
+                "format_id": "http-2176",
+                "ext": "mp4",
+                "resolution": "720x1280",
+                "height": 1280,
+                "vcodec": None,
+                "acodec": None,
+                "filesize_approx": 27_000_000,
+            },
+            {
+                "format_id": "hls-948",
+                "ext": "mp4",
+                "resolution": "720x1280",
+                "height": 1280,
+                "vcodec": "avc1.640020",
+                "acodec": "none",
+            },
+        ],
+    }
+    video = normalize_video(info)
+    by_id = {fmt.id: fmt for fmt in video.formats}
+    assert set(by_id) == {"hls-audio-128000-Audio", "http-2176", "hls-948"}
+    assert by_id["hls-audio-128000-Audio"].is_audio_only
+    assert by_id["http-2176"].is_progressive
+    assert by_id["hls-948"].is_video_only
+    best = next(preset for preset in video.presets if preset.id.value == "best")
+    assert best.filesize == 28_600_000
+
+
+def test_resolve_options_route_ytdlp_logs_through_stow(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict[str, Any] = {}
+
+    class FakeYoutubeDL:
+        def __init__(self, options: dict[str, Any]) -> None:
+            captured.update(options)
+
+        def __enter__(self) -> FakeYoutubeDL:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+        def extract_info(self, url: str, download: bool = False) -> dict[str, Any]:
+            return VIDEO_INFO
+
+    monkeypatch.setattr(ytdlp_downloader, "YoutubeDL", FakeYoutubeDL)
+    YtDlpDownloader()._extract("https://vimeo.com/123", JobKind.VIDEO)
+    assert captured["logger"] is not None
 
 
 def test_normalize_video_uses_source_url_for_non_youtube() -> None:

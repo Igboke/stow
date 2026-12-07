@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Generic-site downloads no longer fail when a quality preset filters out every
+  format: height selectors now end with a plain `best` fallback. This covers
+  sites (such as X/Twitter) that omit height metadata or expose only
+  progressive streams.
+- `Requested format is not available` maps to `format_unavailable` with
+  actionable copy instead of the misleading connection/retry error.
+- `No video could be found` maps to `no_media`, which explains that the link may
+  be a text/photo post or media that needs a signed-in session. X's
+  adult/sensitive posts fall into this case because Stow does not send cookies.
+- Resolve-time yt-dlp diagnostics now go through Stow's logger instead of
+  printing unformatted `ERROR:` lines to stderr.
+- Formats that yt-dlp reports without codec fields (progressive X HTTP streams)
+  or with `resolution: "audio only"` are normalized again, so preset size
+  estimates and audio detection work for those sites.
+- X/Twitter share links drop tracking query parameters (`?a=…&s=…`) before they
+  are stored.
+
 ## 0.3.0 — 2026-12-06
 
 Other sites, on your terms — plus an update check that never installs anything.

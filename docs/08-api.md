@@ -142,6 +142,9 @@ or disabled tokens render a small explanatory page with HTTP `410`.
 | `ffmpeg_missing` | 422 | Merge/audio extraction unavailable |
 | `disk_full` | 422 | Not enough disk space |
 | `resolve_failed` | 422 | Other metadata failure |
+| `no_media` | 422 | Link resolved but contains no downloadable video (text/photo post or login-gated media) |
+| `format_unavailable` | 422 | No format matched the requested quality |
+| `download_failed` | 422 | Other download failure |
 | `invalid_quality` | 422 | Unknown preset or bad custom selector |
 | `invalid_playlist_items` | 422 | Bad selection syntax |
 | `invalid_path` | 400 | Unsafe library path (traversal/symlink escape) |
@@ -363,7 +366,7 @@ Turn a URL into a video or playlist description. Does not download.
 **Errors**
 
 - 400 `invalid_url`
-- 422 `unsupported_url`, `unavailable`, `private`, `age_restricted`, `bot_check`, `forbidden`, `resolve_failed`
+- 422 `unsupported_url`, `unavailable`, `private`, `age_restricted`, `bot_check`, `forbidden`, `resolve_failed`, `no_media`
 - 504 `timeout`
 
 ---
