@@ -298,4 +298,4 @@ Pick based on real feedback, not speculation:
 - [ ] README first-run tested on a clean Windows VM (or a friend’s machine).
 - [ ] Third-party notices included.
 - [ ] No secrets, no debug flags, no `STOW_FAKE` default.
-- [ ] Tag `v0.4.0`; GitHub Release published; GHCR image tagged.
+- [x] Tag `v0.4.0`; GitHub Release published; GHCR image tagged.
