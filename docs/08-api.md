@@ -169,7 +169,7 @@ Public (no token). Minimal; no filesystem paths.
 {
   "status": "ok",
   "app": "stow",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "ytdlp": "2026.12.01",
   "ffmpeg": true,
   "worker": true
@@ -193,9 +193,9 @@ Requires token if configured. On-demand only; no background or startup calls.
   "checked_at": "2026-12-06T12:00:00Z",
   "stow": {
     "current": "0.3.0",
-    "latest": "v0.3.1",
+    "latest": "v0.4.0",
     "update_available": true,
-    "url": "https://github.com/Igboke/stow/releases/tag/v0.3.1",
+    "url": "https://github.com/Igboke/stow/releases/tag/v0.4.0",
     "error": null
   },
   "ytdlp": {
@@ -226,7 +226,7 @@ Requires token if configured.
 
 ```json
 {
-  "version": "0.3.1",
+  "version": "0.4.0",
   "ytdlp": "2026.12.01",
   "ffmpeg": true,
   "worker": true,

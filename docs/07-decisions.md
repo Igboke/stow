@@ -261,7 +261,7 @@ archive, Docker pull, or `pip`).
 
 ## ADR-014 — Cookies as an opt-in file, never a UI feature
 
-**Status:** accepted (post-v0.3.1)
+**Status:** accepted (v0.4)
 
 **Context:** Gated content (X/Twitter sensitive posts, private videos, some
 TikTok links) needs a signed-in session. yt-dlp supports two mechanisms:

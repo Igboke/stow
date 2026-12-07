@@ -1,7 +1,7 @@
 # Stow — planning docs
 
 > **Working title:** Stow. Rename before release if you prefer something else.
-> **Status:** v0.3.1 shipped; automated gates green. Manual OS/browser QA remains.
+> **Status:** v0.4.0 shipped; automated gates green. Manual OS/browser QA remains.
 > **Last updated:** 2026-12-07
 
 Stow is a **local-first video downloader** that runs on your own computer — in Docker for technical users, or as a standalone app for everyone else. It has a small web UI for single videos and playlists, keeps files on your disk, and sends nothing to a third-party server except the requests needed for the link you paste and the on-demand update check.
