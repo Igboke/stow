@@ -275,8 +275,8 @@ make ui-install     # once: install Chromium for Playwright
 make ui             # browser flows + axe
 ```
 
-The suite is 472 backend tests plus 19 Playwright/axe UI tests, with
-91.6% statement coverage. The tests avoid real YouTube: the downloader is a
+The suite is 473 backend tests plus 19 Playwright/axe UI tests, with
+91.7% statement coverage. The tests avoid real YouTube: the downloader is a
 port, the fake is deterministic, and the browser tests run against a real Stow
 process.
 

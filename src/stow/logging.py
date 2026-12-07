@@ -4,6 +4,7 @@ import logging
 import sys
 
 _VALID_LEVELS = frozenset({"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"})
+_STOW_HANDLER_ATTR = "_stow_handler"
 
 
 def normalize_level(level: str) -> str:
@@ -15,17 +16,30 @@ def normalize_level(level: str) -> str:
 
 
 def setup_logging(level: str = "INFO") -> None:
-    """Configure process-wide logging once.
+    """Configure process-wide logging.
+
+    Only handlers installed by this function are replaced. Other handlers are
+    left alone on purpose: the desktop entrypoint adds a rotating file handler
+    before building the app, and ``create_app`` calls this function again. A
+    ``basicConfig(force=True)`` here used to delete that file handler, which
+    made the standalone app's ``stow.log`` go silent after startup.
 
     Stow is a local app: logs go to stderr (and, in the standalone build, to
-    a rotating file configured by the entrypoint). Keep this dependency-free.
+    the rotating file configured by the entrypoint). Keep this dependency-free.
     """
     normalized = normalize_level(level)
-    logging.basicConfig(
-        level=getattr(logging, normalized),
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-        stream=sys.stderr,
-        force=True,
-    )
+    root = logging.getLogger()
+    root.setLevel(getattr(logging, normalized))
+
+    for handler in list(root.handlers):
+        if getattr(handler, _STOW_HANDLER_ATTR, False):
+            root.removeHandler(handler)
+            handler.close()
+
+    stream = logging.StreamHandler(sys.stderr)
+    stream.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+    setattr(stream, _STOW_HANDLER_ATTR, True)
+    root.addHandler(stream)
+
     # yt-dlp is chatty at INFO and its messages are not user-facing here.
     logging.getLogger("yt_dlp").setLevel(logging.WARNING)

@@ -100,6 +100,19 @@ rejects `localhost`, `.local`/`.internal` names, IP literals, and hosts that
 resolve to private addresses. The site must also have a working yt-dlp
 extractor.
 
+In the standalone app, environment variables must be set for the app process
+itself. A variable you exported in a terminal elsewhere is not inherited when
+you double-click the icon. On Windows, quit Stow completely, then launch it from
+PowerShell so it picks the setting up:
+
+```powershell
+$env:STOW_ALLOW_ANY_URL = "1"
+.\Stow.exe
+```
+
+macOS/Linux standalone builds work the same way from a terminal, or you can set
+a system-wide variable and restart the app.
+
 ### `no_media`: “No downloadable video was found”
 
 The extractor resolved the page but found nothing it can download. Common
