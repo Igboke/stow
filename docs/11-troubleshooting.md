@@ -68,11 +68,21 @@ advanced, opt-in step:
 1. In a browser where you are signed in, export the site's cookies as a
    Netscape `cookies.txt` (browser extensions such as "Get cookies.txt
    LOCALLY" do this; keep the file private).
-2. Point Stow at it: `STOW_COOKIES_FILE=/path/to/cookies.txt`. For Docker, put
-   the file in the mounted data directory and set
-   `STOW_COOKIES_FILE=/data/cookies.txt`; it must be readable by the container
-   user (`STOW_UID`, `1000` by default) and can be mounted read-only.
-3. Restart Stow, then retry the download.
+2. Save it in Stow's data folder, then restart Stow:
+
+   | Where Stow runs | Put the file here |
+   |---|---|
+   | Windows | `%LOCALAPPDATA%\Stow\cookies.txt` |
+   | macOS | `~/Library/Application Support/Stow/cookies.txt` |
+   | Linux | `~/.local/share/Stow/cookies.txt` |
+   | Docker | `./data/cookies.txt` on the host (`/data/cookies.txt` in the container) |
+
+   Stow logs `Cookie file enabled: …` at startup. There is no upload button:
+   placing the file is the whole setup. If you keep the file elsewhere, set
+   `STOW_COOKIES_FILE=/path/to/cookies.txt`; a path that does not exist is
+   ignored with a warning, and Stow still starts. In Docker the file must be
+   readable by the container user (`STOW_UID`, `1000` by default); read-only
+   mounts work.
 
 Stow copies the file for each job, so your export is never modified. One file
 can hold cookies for several sites; yt-dlp only sends the entries that match the
@@ -141,7 +151,7 @@ folder (`stow.log`), or in `./data/stow.log` for Docker.
 Data and downloads are separate:
 
 - Docker: `./data` and `./downloads`
-- Linux: `~/.local/share/stow`, `~/Downloads/Stow`
+- Linux: `~/.local/share/Stow`, `~/Downloads/Stow`
 - macOS: `~/Library/Application Support/Stow`, `~/Downloads/Stow`
 - Windows: `%LOCALAPPDATA%\Stow`, `%USERPROFILE%\Downloads\Stow`
 

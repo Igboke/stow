@@ -160,14 +160,21 @@ API, unsafe filesystem writes, and accidental network exposure.
 ## Residual risks and follow-ups
 
 - Age-restricted/private videos are unsolved by default. Those links fail with
-  a mapped error. An operator can opt into a Netscape `cookies.txt` with
-  `STOW_COOKIES_FILE`, which lets yt-dlp reuse an existing signed-in session.
-  Stow treats that file as a bearer secret: it is read once per job into a
-  private temp snapshot, the contents are never logged or returned by the API,
-  and the original is never rewritten (yt-dlp's cookie refresh goes to the
-  snapshot). There is no upload UI, so the file must be placed on disk by
-  someone with filesystem access. Without it, X/Twitter posts that hide adult or
-  sensitive media still return `no_media`.
+  a mapped error. An operator can opt into a Netscape `cookies.txt` in the data
+  folder (or via `STOW_COOKIES_FILE`), which lets yt-dlp reuse an existing
+  signed-in session. Stow treats that file as a bearer secret: it is copied once
+  per job into a private `0600` temp snapshot, the contents are never logged or
+  returned by the API, and the original is never rewritten (yt-dlp's cookie
+  refresh goes to the snapshot). There is no upload UI, so the file must be
+  placed on disk by someone with filesystem access. A missing or unreadable
+  file is ignored with a warning so the app still starts for public downloads.
+  Without cookies, X/Twitter posts that hide adult or sensitive media still
+  return `no_media`.
+- A cookie file carries the same authority as a signed-in browser session.
+  Anyone who can read the data directory can act as that account on that site.
+  Prefer a secondary account, keep the data directory private, and remove
+  `cookies.txt` when it is no longer needed. Stow cannot detect revocation
+  ahead of time; expired cookies simply produce the usual gated-content errors.
 - Token-in-query download links can appear in browser history or logs. Header
   auth is used for API calls; query auth is only for direct download links. The
   desktop launch URL also carries the token once; the page strips it from the

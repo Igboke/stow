@@ -255,7 +255,11 @@ v0.1 has no settings page. Environment variables configure paths, port, token, a
 - “Saving to …” path.
 - Theme toggle (client-side only).
 
-A future settings drawer can add cookies upload, max concurrent jobs, and update checks.
+Cookies are deliberately not in the UI: drop `cookies.txt` in the data folder
+(or set `STOW_COOKIES_FILE`) and restart. There is no upload form, no status
+badge, and no per-site toggle. A future settings drawer must not add a
+credential-upload surface without the CSRF and expiry design sketched in
+ADR-014.
 
 ---
 

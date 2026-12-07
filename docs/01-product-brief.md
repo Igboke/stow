@@ -53,6 +53,7 @@ Local-first solves all of it: free, private, residential IP, unlimited disk, and
 | Area | Included |
 |---|---|
 | Input | YouTube watch, share (`youtu.be`), Shorts, playlist, and watch-with-list URLs; other public yt-dlp sites with `STOW_ALLOW_ANY_URL=1` |
+| Access | Public content with no setup; optional Netscape `cookies.txt` in the data folder for signed-in content (no upload UI) |
 | Media | Single video, playlist, playlist subset |
 | Quality | Best available, 1080p, 720p, 480p, audio-only (M4A), custom format ID |
 | Processing | Merge video+audio with bundled ffmpeg; MP4 output by default |
@@ -66,7 +67,6 @@ Local-first solves all of it: free, private, residential IP, unlimited disk, and
 
 ### Later (nice to have, not MVP)
 
-- Cookies upload for age-restricted/private videos.
 - Subtitle download and embedding.
 - Audio format choice (MP3/Opus/FLAC) and bitrate.
 - Thumbnail/metadata embedding on by default.

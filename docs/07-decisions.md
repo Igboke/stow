@@ -269,24 +269,34 @@ TikTok links) needs a signed-in session. yt-dlp supports two mechanisms:
 Netscape `cookies.txt`). Browser-profile access cannot work inside Docker or a
 standalone bundle, and it is OS/browser specific.
 
-**Decision:** Support `cookiefile` only, exposed as `STOW_COOKIES_FILE`. There is
-no upload endpoint and no settings UI, so Stow never becomes a credential
-store. Each resolve/download gets a private temp copy of the file; yt-dlp's
-refreshed-cookie write-back lands in that copy, never in the operator's export.
-A missing or unreadable file degrades to anonymous downloads instead of failing
-the job. Startup validation rejects a path that does not exist, because a typo
-would otherwise only show up as an unexplained gated-content error.
+**Decision:** Support `cookiefile` only. Stow reads `cookies.txt` from its data
+directory automatically and lets `STOW_COOKIES_FILE` override the location.
+There is no upload endpoint and no settings UI, so Stow never becomes a
+credential store. Each resolve/download gets a private temp copy of the file;
+yt-dlp's refreshed-cookie write-back lands in that copy, never in the operator's
+export. A missing explicit path logs a warning and falls back to the data folder
+(or to no cookies), rather than refusing to start: an optional feature must not
+take public downloads down with it. A file that disappears at runtime degrades
+the same way.
 
 **Consequences:**
 
 - Basic users never see cookies; public downloads are unchanged.
+- The data-folder convention works in every packaging mode, including
+  double-click standalone apps where setting an environment variable would be
+  unreasonable. Docker uses the already-mounted `./data` folder.
 - One file can serve many sites; yt-dlp filters by domain automatically.
 - Cookie refresh does not persist back to the source, so an operator may need to
   re-export occasionally. That is preferable to rewriting their only copy or
   racing across concurrent jobs.
-- Docker users place the file under the mounted data directory.
+- A typo in `STOW_COOKIES_FILE` shows up as a startup warning in `stow.log`, not
+  as a crash. `/api/health` stays free of cookie details; the log line is the
+  diagnostic.
 - No cross-site cookie leakage: the jar only sends cookies whose domain matches
   the URL being downloaded.
+- A future UI would need a credential-upload surface, CSRF and CSRF-adjacent
+  protections, and an expiry story. None of that is worth it for a feature most
+  users never need.
 
 ---
 

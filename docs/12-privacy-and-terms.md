@@ -7,6 +7,10 @@ Stow is local-first.
 - **No accounts, telemetry, analytics, or crash reporting.**
 - **No Stow cloud service.** The app runs on your computer.
 - **No file uploads.** Media is written to the folder you configure.
+- **No cookie upload.** If you choose to use signed-in content, you place a
+  Netscape `cookies.txt` in the data folder yourself. Stow reads it locally, never
+  sends it anywhere except to the site being downloaded (through yt-dlp's normal
+  cookie header), and never returns its contents from the API.
 - **No third-party scripts** in the UI. Fonts are self-hosted.
 - **Logs stay local** in the platform data folder (`stow.log`) and Docker
   `./data`.

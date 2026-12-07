@@ -12,6 +12,8 @@
       loopback-only toggles, desktop rebind/rollback, `STOW_PUBLIC_HOST`
 - [x] Generic URL tests: opt-in, video/playlist detection, private-host rejection
 - [x] Update-check tests: version comparison, partial failures, no auto-install
+- [x] Cookie tests: data-dir auto-detect, `STOW_COOKIES_FILE` override, per-job
+      snapshot isolation, `0600` mode, read-only source, missing-path fallback
 - [x] `docker compose config`
 - [x] Docker image builds (linux/amd64) and runs with `STOW_FAKE=1`
 - [x] Docker healthcheck path returns healthy
@@ -82,6 +84,7 @@ Also verify:
 - [ ] Windows firewall: allow on private networks; guest Wi-Fi failure is explained
 - [ ] Dialog at 375 px and 1440 px: no horizontal scroll, QR scannable
 - [ ] Downloads folder path matches the footer
+- [ ] Cookie file: `cookies.txt` in the data folder is logged as enabled at startup; removing it keeps public downloads working
 - [ ] A non-technical tester can complete the first-run flow unaided, including phone pairing
 
 ## Release commands

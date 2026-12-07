@@ -561,7 +561,7 @@ Raw exception text is logged, never shown verbatim (it can contain paths/URLs). 
 | `STOW_DATA_DIR` | platform default | SQLite, archives, logs, cookies |
 | `STOW_DOWNLOAD_DIR` | platform default | Finished media |
 | `STOW_FFMPEG` | bundled/`ffmpeg` | ffmpeg binary |
-| `STOW_COOKIES_FILE` | empty | Optional Netscape `cookies.txt` for content that needs a signed-in session. Copied per job; never modified and never returned by the API |
+| `STOW_COOKIES_FILE` | `<data dir>/cookies.txt` | Optional Netscape cookie file for content that needs a signed-in session. The data-folder file is picked up automatically; this variable overrides it. Copied per job; never modified and never returned by the API |
 | `STOW_MAX_JOBS` | `1` | Concurrent worker jobs |
 | `STOW_WORKER` | `1` | Set `0` to disable the worker (tests/tools) |
 | `STOW_ALLOW_ANY_URL` | `0` | Accept public URLs for other yt-dlp sites; still blocks private/local targets |
@@ -573,10 +573,14 @@ Platform defaults:
 
 | OS | Data | Downloads |
 |---|---|---|
-| Linux | `~/.local/share/stow` | `~/Downloads/Stow` |
+| Linux | `~/.local/share/Stow` | `~/Downloads/Stow` |
 | macOS | `~/Library/Application Support/Stow` | `~/Downloads/Stow` |
 | Windows | `%LOCALAPPDATA%\Stow` | `%USERPROFILE%\Downloads\Stow` |
 | Docker | `/data` | `/downloads` |
+
+A Netscape `cookies.txt` dropped in the data directory is used automatically;
+`STOW_COOKIES_FILE` overrides the location. A configured path that does not
+exist logs a warning and is ignored so the app still starts.
 
 ---
 

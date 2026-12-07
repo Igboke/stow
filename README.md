@@ -37,6 +37,10 @@ Stow from the sofa without typing an IP address or a token.
 - **Other sites, on your terms.** YouTube is the default. Set
   `STOW_ALLOW_ANY_URL=1` to accept public links supported by `yt-dlp`; private,
   loopback, link-local, and IP-literal targets stay blocked.
+- **Signed-in content, if you ask for it.** Public links need no setup. For
+  private posts or age-gated videos, drop a `cookies.txt` exported from your
+  browser into Stow's data folder and restart. Optional, no upload screen, and
+  Stow never modifies the file.
 - **Quality you can reason about.** Best available, 1080p, 720p, audio-only, or
   a custom `yt-dlp` format selector. File-size estimates appear where available.
 - **A queue that behaves.** Live per-item progress, playlist aggregation,
@@ -203,6 +207,36 @@ Flask  ──►  JobService  ──►  SQLite queue
 More detail: [Architecture](docs/02-architecture.md) and
 [Decisions](docs/07-decisions.md).
 
+## Signed-in content (optional)
+
+Stow never asks for a username or password, and there is no upload screen. If a
+link needs a signed-in session (a private post, an age-gated video), export that
+site's cookies from a browser where you are logged in and save the file as
+`cookies.txt` in Stow's data folder:
+
+| Where Stow runs | Put the file here |
+|---|---|
+| Windows | `%LOCALAPPDATA%\Stow\cookies.txt` |
+| macOS | `~/Library/Application Support/Stow/cookies.txt` |
+| Linux | `~/.local/share/Stow/cookies.txt` |
+| Docker | `./data/cookies.txt` on the host, which is `/data/cookies.txt` in the container |
+
+Restart Stow afterwards. `stow.log` (or `docker compose logs stow`) should show
+`Cookie file enabled: …`.
+
+- Use the Netscape `cookies.txt` format. Extensions such as **Get cookies.txt
+  LOCALLY** export exactly this; avoid random cookie extensions.
+- One file can hold cookies for several sites. yt-dlp only sends the entries
+  that match the site being downloaded.
+- Leave YouTube cookies out unless anonymous downloads already fail; stale
+  YouTube cookies can make working downloads start to fail.
+- `STOW_COOKIES_FILE=/path/to/file` overrides the default location. A missing
+  path is ignored with a warning, so public downloads keep working.
+- Cookies expire or are revoked when you sign out. Re-export when gated links
+  start failing again.
+- Treat the file like a password. Stow copies it for each job, never logs its
+  contents, and never returns it from the API.
+
 ## Security and privacy
 
 - **Loopback by default.** Stow binds `127.0.0.1` unless you explicitly enable
@@ -219,6 +253,10 @@ More detail: [Architecture](docs/02-architecture.md) and
   IP literals. `STOW_ALLOW_ANY_URL=1` opts into other public sites; private,
   loopback, link-local, and reserved targets are still rejected. Enable it only
   on a trusted network.
+- **Cookies stay local and optional.** A cookie file is never uploaded, never
+  logged, and never returned by the API. Stow reads it and hands yt-dlp a
+  private temporary copy, so the original is not rewritten and concurrent jobs
+  cannot corrupt it. No cookie file means no cookie behaviour.
 - **Defensive web defaults.** No CORS, a strict CSP, `no-store` on pairing
   responses, safe error envelopes, and no telemetry.
 
@@ -237,7 +275,7 @@ make ui-install     # once: install Chromium for Playwright
 make ui             # browser flows + axe
 ```
 
-The suite is 469 backend tests plus 19 Playwright/axe UI tests, with
+The suite is 472 backend tests plus 19 Playwright/axe UI tests, with
 91.6% statement coverage. The tests avoid real YouTube: the downloader is a
 port, the fake is deterministic, and the browser tests run against a real Stow
 process.
@@ -266,15 +304,19 @@ a Docker build and a standalone smoke test in CI.
 
 ## Known limitations
 
-- **No cookies / sign-in.** Private, members-only, and many age-restricted videos
-  fail with a clear error. Cookie upload is a future feature.
+- **No accounts, no cookie UI.** Private, members-only, and many age-restricted
+  videos fail with a clear error. There is no login or upload screen; you can
+  opt into a cookie file placed in the data folder (see
+  [Signed-in content](#signed-in-content-optional)), but Stow will not manage
+  your sessions for you.
 - **M4A audio only.** MP3 is shown as “coming soon” rather than silently doing
   something else.
 - **No automatic install.** **Check for updates** in the footer compares Stow
   and yt-dlp with their release feeds and links to the update instructions, but
   Stow never downloads or replaces its own binaries.
 - **Other sites are best-effort.** Non-YouTube support depends on yt-dlp
-  extractors and is opt-in; sites that require a login or cookies may still fail.
+  extractors and is opt-in; sites that require a login may need a cookie file,
+  and some still fail.
 - **Unsigned binaries.** SmartScreen and Gatekeeper warnings are expected.
 - **Phone access is plain HTTP on the LAN.** Use it on a trusted network. HTTPS
   and Tailscale are deferred.

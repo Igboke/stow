@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ipaddress
+import logging
 import os
 import re
 from collections.abc import Mapping
@@ -17,6 +18,7 @@ APP_SLUG = "stow"
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8080
 DEFAULT_MAX_JOBS = 1
+COOKIES_FILENAME = "cookies.txt"
 
 _TRUE = frozenset({"1", "true", "yes", "on"})
 _FALSE = frozenset({"0", "false", "no", "off", ""})
@@ -99,16 +101,32 @@ def normalize_public_host(value: str | None) -> str | None:
     return host.lower()
 
 
-def _cookies_file(path: Path) -> Path:
-    """Validate an operator-supplied Netscape cookie file.
+log = logging.getLogger(__name__)
 
-    Failing at startup is deliberate: a typo in `STOW_COOKIES_FILE` would
-    otherwise surface much later as an unexplained "private" or "no media"
-    download failure.
+
+def resolve_cookies_file(explicit: Path | None, data_dir: Path) -> Path | None:
+    """Pick the cookie file to use, if any.
+
+    `STOW_COOKIES_FILE` wins when it points at a real file. Otherwise Stow
+    looks for ``cookies.txt`` in its data directory, which is the only place a
+    standalone user has to remember: no environment variable and no upload UI.
+
+    A missing or unreadable explicit path is ignored with a warning rather than
+    aborting startup. Cookies are an optional feature; failing to boot because
+    one file is absent would take public downloads down with it.
     """
-    if not path.is_file():
-        raise ConfigError(f"STOW_COOKIES_FILE points to a missing file: {path}")
-    return path
+    if explicit is not None:
+        path = Path(explicit).expanduser()
+        if path.is_file():
+            return path
+        log.warning(
+            "STOW_COOKIES_FILE points to a missing file (%s); continuing without it",
+            path,
+        )
+    candidate = Path(data_dir).expanduser() / COOKIES_FILENAME
+    if candidate.is_file():
+        return candidate
+    return None
 
 
 def is_loopback(host: str) -> bool:
@@ -160,10 +178,9 @@ class Config:
         object.__setattr__(self, "token", token)
         object.__setattr__(self, "public_host", normalize_public_host(self.public_host))
         object.__setattr__(self, "log_level", normalize_level(self.log_level))
-        if self.cookies_file is not None:
-            object.__setattr__(
-                self, "cookies_file", _cookies_file(Path(self.cookies_file).expanduser())
-            )
+        object.__setattr__(
+            self, "cookies_file", resolve_cookies_file(self.cookies_file, self.data_dir)
+        )
 
         if not 0 <= self.port <= 65535:
             raise ConfigError("STOW_PORT must be between 0 and 65535.")

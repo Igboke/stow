@@ -196,14 +196,15 @@ x64 and macOS arm64/x64 builds are produced by the `Standalone` GitHub workflow.
 
 ## M8 — Hardening and release
 
-**Status:** automated hardening complete. Cookies/age-restricted support was not
-approved and is deferred. Manual OS/browser QA and the v0.1.0 tag remain.
+**Status:** automated hardening complete. Manual OS/browser QA remains.
+Age-restricted content is supported through an opt-in cookie file (ADR-014),
+not an upload UI.
 
 **Effort:** M
 
 **Deliverables**
 
-- Cookies upload (if approved) and age-restricted handling.
+- Opt-in cookie file for age-restricted/private content (ADR-014).
 - Disk guard, large-playlist guard, long-path tests.
 - Accessibility pass (axe + manual).
 - Security review: SSRF, path traversal, token mode, non-loopback refusal.
@@ -256,7 +257,7 @@ Pick based on real feedback, not speculation:
 - Thumbnail/metadata defaults.
 - Drag-and-drop multiple URLs.
 - Tailscale/HTTPS remote access for phone pairing.
-- Cookie upload for private/age-restricted videos.
+- Cookie management UI (deliberately not planned; see ADR-014).
 - AppImage / Homebrew tap / winget manifest.
 - Code signing (Windows/macOS).
 

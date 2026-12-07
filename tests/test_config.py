@@ -83,12 +83,53 @@ def test_env_overrides(tmp_path: Path) -> None:
 
 def test_cookies_file_is_optional(tmp_path: Path) -> None:
     assert make_config(tmp_path).cookies_file is None
-    assert Config.from_env({"STOW_COOKIES_FILE": "  "}).cookies_file is None
+    config = Config.from_env(
+        {
+            "STOW_COOKIES_FILE": "  ",
+            "STOW_DATA_DIR": str(tmp_path / "data"),
+            "STOW_DOWNLOAD_DIR": str(tmp_path / "dl"),
+        }
+    )
+    assert config.cookies_file is None
 
 
-def test_missing_cookies_file_is_rejected(tmp_path: Path) -> None:
-    with pytest.raises(ConfigError, match="STOW_COOKIES_FILE"):
-        make_config(tmp_path, cookies_file=tmp_path / "absent.txt")
+def test_missing_cookies_file_is_ignored(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level("WARNING"):
+        config = make_config(tmp_path, cookies_file=tmp_path / "absent.txt")
+    assert config.cookies_file is None
+    assert "STOW_COOKIES_FILE" in caplog.text
+
+
+def test_cookies_file_is_autodetected_in_the_data_dir(tmp_path: Path) -> None:
+    data = tmp_path / "data"
+    data.mkdir()
+    cookies = data / "cookies.txt"
+    cookies.write_text("# Netscape HTTP Cookie File\n", encoding="utf-8")
+
+    assert make_config(tmp_path).cookies_file == cookies
+
+
+def test_explicit_cookies_file_wins_over_the_data_dir(tmp_path: Path) -> None:
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "cookies.txt").write_text("# Netscape HTTP Cookie File\n", encoding="utf-8")
+    explicit = tmp_path / "other.txt"
+    explicit.write_text("# Netscape HTTP Cookie File\n", encoding="utf-8")
+
+    assert make_config(tmp_path, cookies_file=explicit).cookies_file == explicit
+
+
+def test_missing_explicit_cookies_file_falls_back_to_the_data_dir(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    data = tmp_path / "data"
+    data.mkdir()
+    cookies = data / "cookies.txt"
+    cookies.write_text("# Netscape HTTP Cookie File\n", encoding="utf-8")
+
+    with caplog.at_level("WARNING"):
+        config = make_config(tmp_path, cookies_file=tmp_path / "absent.txt")
+    assert config.cookies_file == cookies
 
 
 def test_empty_env_values_fall_back_to_defaults(tmp_path: Path) -> None:
