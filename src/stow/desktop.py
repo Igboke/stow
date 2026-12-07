@@ -355,7 +355,7 @@ def main() -> int:
 
     setup_logging(config.log_level)
     _install_file_logging(config)
-    log.info("event=desktop.start version=%s", config.url_for_browser)
+    log.info("event=desktop.start url=%s", config.url_for_browser)
 
     explicit_port = os.environ.get("STOW_PORT")
     preferred = config.port if explicit_port else None
