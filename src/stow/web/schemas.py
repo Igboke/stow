@@ -43,3 +43,11 @@ class JobListQuery(BaseModel):
 
     limit: int = Field(default=50, ge=1, le=200)
     status: str | None = None
+
+
+class UpdateSettingsRequest(BaseModel):
+    """The body of ``PATCH /api/settings``."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    allow_any_url: bool

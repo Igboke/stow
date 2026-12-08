@@ -1435,6 +1435,132 @@ a {
   color: var(--red-ink);
 }
 
+/* Settings dialog */
+
+.settings-dialog {
+  width: min(100% - 32px, 620px);
+}
+
+.settings-state {
+  display: grid;
+  gap: 16px;
+}
+
+.settings-section {
+  padding: 18px;
+  border: 1px solid var(--rule);
+  background: color-mix(in srgb, var(--paper-2) 45%, var(--surface));
+}
+
+.settings-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.settings-section h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.settings-note {
+  max-width: 46ch;
+  margin: 6px 0 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.settings-status {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin-top: 14px;
+}
+
+.stamp.is-on {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.switch {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 46px;
+  height: 26px;
+}
+
+.switch input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.switch-track {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--rule-strong);
+  border-radius: 999px;
+  background: var(--paper-2);
+  transition:
+    background 160ms var(--ease),
+    border-color 160ms var(--ease);
+}
+
+.switch-track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition:
+    transform 160ms var(--ease),
+    background 160ms var(--ease);
+}
+
+.switch input:checked + .switch-track {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 18%, var(--surface));
+}
+
+.switch input:checked + .switch-track::after {
+  transform: translateX(20px);
+  background: var(--ok);
+}
+
+.switch input:focus-visible + .switch-track {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.switch input:disabled {
+  cursor: not-allowed;
+}
+
+.switch input:disabled + .switch-track {
+  opacity: 0.55;
+}
+
 /* Pairing dialog and phone page */
 
 .pair-dialog {

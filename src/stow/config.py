@@ -164,6 +164,7 @@ class Config:
     allow_unauthenticated_bind: bool = False
     ffmpeg_path: str | None = None
     cookies_file: Path | None = None
+    cookies_file_explicit: bool = False
     worker_enabled: bool = True
     log_level: str = "INFO"
     fake_downloader: bool = False
@@ -178,6 +179,7 @@ class Config:
         object.__setattr__(self, "token", token)
         object.__setattr__(self, "public_host", normalize_public_host(self.public_host))
         object.__setattr__(self, "log_level", normalize_level(self.log_level))
+        object.__setattr__(self, "cookies_file_explicit", self.cookies_file is not None)
         object.__setattr__(
             self, "cookies_file", resolve_cookies_file(self.cookies_file, self.data_dir)
         )
@@ -254,6 +256,11 @@ class Config:
     @property
     def archive_dir(self) -> Path:
         return self.data_dir / "archives"
+
+    @property
+    def default_cookies_file(self) -> Path:
+        """The conventional import target, whether or not it exists yet."""
+        return self.data_dir / COOKIES_FILENAME
 
     @property
     def log_path(self) -> Path:

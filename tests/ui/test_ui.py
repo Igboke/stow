@@ -404,6 +404,45 @@ def test_token_gate(checked_page: Page, stow_server) -> None:
     expect(checked_page.locator("h1")).to_be_visible()
 
 
+def test_settings_toggle_and_cookie_import(checked_page: Page, stow_server, tmp_path) -> None:
+    server = stow_server(0.02)
+    checked_page.goto(server.base_url, wait_until="networkidle")
+
+    expect(checked_page.locator("#settings-button")).to_be_visible()
+    checked_page.locator("#settings-button").click()
+    expect(checked_page.locator("#settings-dialog")).to_be_visible()
+    expect(checked_page.locator("#settings-title")).to_have_text("Settings")
+    expect(checked_page.locator('[data-setting="allow_any_url"]')).not_to_be_checked()
+    assert_accessible(checked_page)
+
+    checked_page.locator('[data-setting="allow_any_url"]').check()
+    expect(checked_page.locator("[data-sites-status]")).to_have_text("Other sites are on.")
+    expect(checked_page.locator("#url-helper")).to_contain_text("another supported site")
+
+    export = tmp_path / "export.txt"
+    export.write_text(
+        "# Netscape HTTP Cookie File\n.x.com\tTRUE\t/\tTRUE\t1893456000\tauth_token\tui-secret\n",
+        encoding="utf-8",
+    )
+    checked_page.locator("[data-cookie-input]").set_input_files(str(export))
+    expect(checked_page.locator("[data-cookies-status]")).to_contain_text("Using cookies.txt")
+    expect(checked_page.locator("[data-cookies-stamp]")).to_have_text("On")
+
+    checked_page.locator('[data-action="remove-cookies"]').click()
+    expect(checked_page.locator('[data-action="remove-cookies"]')).to_have_text(
+        "Confirm: remove cookies"
+    )
+    checked_page.locator('[data-action="remove-cookies"]').click()
+    expect(checked_page.locator("[data-cookies-status]")).to_contain_text("No cookies file")
+
+    checked_page.locator("#settings-close").click()
+    expect(checked_page.locator("#settings-dialog")).to_be_hidden()
+
+    checked_page.reload(wait_until="networkidle")
+    checked_page.locator("#settings-button").click()
+    expect(checked_page.locator('[data-setting="allow_any_url"]')).to_be_checked()
+
+
 def test_phone_pairing_off_state(checked_page: Page, stow_server) -> None:
     server = stow_server(0.02)
     checked_page.goto(server.base_url, wait_until="networkidle")

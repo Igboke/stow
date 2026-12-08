@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.5.0 — 2026-12-08
+
+Settings you can reach without a terminal, and a desktop log that survives.
+
+### Added
+
+- **Settings panel in the desktop app.** A gear in the header opens a local-only
+  dialog with two controls, so Windows and macOS users no longer need
+  environment variables or a terminal.
+- **Other sites toggle.** Turn on public links from X/Twitter, TikTok, and other
+  sites yt-dlp supports. YouTube-only stays the default. The change applies to
+  the next link immediately, is saved in `desktop.json`, and is ignored on
+  paired phones.
+- **Cookies import.** Choose a Netscape `cookies.txt` to download private,
+  age-gated, or signed-in content. The file is validated, capped at 512 KB,
+  saved privately to Stow's data folder, used by the next job without a restart,
+  and can be removed again. Stow never displays, logs, or returns its contents.
+- **Cookie status without secrets.** `GET /api/settings` now reports
+  `{configured, updated_at, managed}`. When `STOW_COOKIES_FILE` points at another
+  file, the panel marks it externally managed and refuses to replace or delete
+  it.
+- `PATCH /api/settings`, `POST /api/settings/cookies`, and
+  `DELETE /api/settings/cookies` are loopback-only and require the token when
+  one is configured.
+
+### Fixed
+
+- **Desktop logging no longer disappears.** The standalone app now preserves
+  its file handler instead of replacing it during startup, so `stow.log` keeps
+  receiving entries for the whole session. This makes the new Settings panel
+  and any download failure diagnosable.
+- The desktop startup log line now includes the server URL (`event=desktop.start
+  url=…`) so support can confirm which address was opened.
+
+### Changed
+
+- A saved **Other sites** choice overrides `STOW_ALLOW_ANY_URL` on later starts;
+  before the switch is used, the environment default still applies.
+- The request body limit stays 64 KB for JSON; only the cookie import route
+  accepts the larger multipart body needed for a file.
+
 ## 0.4.0 — 2026-12-07
 
 ### Added

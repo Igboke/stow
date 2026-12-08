@@ -34,13 +34,15 @@ Stow from the sofa without typing an IP address or a token.
 
 - **Videos and playlists.** Paste a watch, share, Shorts, live, embed, or
   playlist link. Long playlists load as a contact sheet so you can pick a subset.
-- **Other sites, on your terms.** YouTube is the default. Set
-  `STOW_ALLOW_ANY_URL=1` to accept public links supported by `yt-dlp`; private,
-  loopback, link-local, and IP-literal targets stay blocked.
+- **Other sites, on your terms.** YouTube is the default. In the desktop app,
+  open **Settings** and turn on **Other sites** to accept public links supported
+  by `yt-dlp`; servers can set `STOW_ALLOW_ANY_URL=1` instead. Private, loopback,
+  link-local, and IP-literal targets stay blocked.
 - **Signed-in content, if you ask for it.** Public links need no setup. For
-  private posts or age-gated videos, drop a `cookies.txt` exported from your
-  browser into Stow's data folder and restart. Optional, no upload screen, and
-  Stow never modifies the file.
+  private posts or age-gated videos, export a `cookies.txt` from your browser and
+  import it under **Settings → Cookies** in the desktop app. On a server, drop
+  the file in Stow's data folder and restart. Optional, and Stow never modifies
+  the file.
 - **Quality you can reason about.** Best available, 1080p, 720p, audio-only, or
   a custom `yt-dlp` format selector. File-size estimates appear where available.
 - **A queue that behaves.** Live per-item progress, playlist aggregation,
@@ -207,12 +209,25 @@ Flask  ──►  JobService  ──►  SQLite queue
 More detail: [Architecture](docs/02-architecture.md) and
 [Decisions](docs/07-decisions.md).
 
-## Signed-in content (optional)
+## Other sites and signed-in content (optional)
 
-Stow never asks for a username or password, and there is no upload screen. If a
-link needs a signed-in session (a private post, an age-gated video), export that
-site's cookies from a browser where you are logged in and save the file as
-`cookies.txt` in Stow's data folder:
+Both are off by default and local to the computer running Stow. In the desktop
+app, open **Settings** (the gear in the header):
+
+- **Other sites** accepts public links beyond YouTube that `yt-dlp` supports.
+  YouTube-only remains the default.
+- **Cookies** imports a Netscape `cookies.txt` for private, age-gated, or
+  signed-in content. Stow copies it for each job, never logs its contents, and
+  never returns it from the API.
+
+The Settings panel is available only on the computer itself, not from a paired
+phone. Choices are saved in the data folder and take effect immediately; no
+restart is needed.
+
+### Servers and Docker
+
+For `stow serve` on a remote box or in Docker, use the same data-folder
+convention. Drop the file as `cookies.txt` here:
 
 | Where Stow runs | Put the file here |
 |---|---|
@@ -221,8 +236,9 @@ site's cookies from a browser where you are logged in and save the file as
 | Linux | `~/.local/share/Stow/cookies.txt` |
 | Docker | `./data/cookies.txt` on the host, which is `/data/cookies.txt` in the container |
 
-Restart Stow afterwards. `stow.log` (or `docker compose logs stow`) should show
-`Cookie file enabled: …`.
+Then restart the process (or the container). `stow.log` (or
+`docker compose logs stow`) should show `Cookie file enabled: …`. For other
+sites on a server, set `STOW_ALLOW_ANY_URL=1` in the environment or `.env`.
 
 - Use the Netscape `cookies.txt` format. Extensions such as **Get cookies.txt
   LOCALLY** export exactly this; avoid random cookie extensions.
@@ -231,11 +247,11 @@ Restart Stow afterwards. `stow.log` (or `docker compose logs stow`) should show
 - Leave YouTube cookies out unless anonymous downloads already fail; stale
   YouTube cookies can make working downloads start to fail.
 - `STOW_COOKIES_FILE=/path/to/file` overrides the default location. A missing
-  path is ignored with a warning, so public downloads keep working.
+  path is ignored with a warning, so public downloads keep working. When that
+  variable is set, the Settings panel shows the file as externally managed.
 - Cookies expire or are revoked when you sign out. Re-export when gated links
   start failing again.
-- Treat the file like a password. Stow copies it for each job, never logs its
-  contents, and never returns it from the API.
+- Treat the file like a password.
 
 ## Security and privacy
 
@@ -250,13 +266,17 @@ Restart Stow afterwards. `stow.log` (or `docker compose logs stow`) should show
   requests only; turning access off rotates the token and revokes paired phones.
 - **YouTube-only by default.** The URL validator accepts an explicit host
   allowlist and rejects credentials, non-standard ports, Unicode lookalikes, and
-  IP literals. `STOW_ALLOW_ANY_URL=1` opts into other public sites; private,
-  loopback, link-local, and reserved targets are still rejected. Enable it only
-  on a trusted network.
-- **Cookies stay local and optional.** A cookie file is never uploaded, never
-  logged, and never returned by the API. Stow reads it and hands yt-dlp a
-  private temporary copy, so the original is not rewritten and concurrent jobs
-  cannot corrupt it. No cookie file means no cookie behaviour.
+  IP literals. Turning on **Other sites** in desktop Settings (or setting
+  `STOW_ALLOW_ANY_URL=1`) opts into other public sites; private, loopback,
+  link-local, and reserved targets are still rejected. Enable it only on a
+  trusted network.
+- **Cookies stay local and optional.** The desktop Settings panel can import a
+  cookies file, but the import route is loopback-only; files are capped at
+  512 KB, validated as Netscape format, and written `0600`. A cookie file is
+  never uploaded off the machine, never logged, and never returned by the API.
+  Stow reads it and hands yt-dlp a private temporary copy, so the original is
+  not rewritten and concurrent jobs cannot corrupt it. No cookie file means no
+  cookie behaviour.
 - **Defensive web defaults.** No CORS, a strict CSP, `no-store` on pairing
   responses, safe error envelopes, and no telemetry.
 
@@ -304,11 +324,11 @@ a Docker build and a standalone smoke test in CI.
 
 ## Known limitations
 
-- **No accounts, no cookie UI.** Private, members-only, and many age-restricted
-  videos fail with a clear error. There is no login or upload screen; you can
-  opt into a cookie file placed in the data folder (see
-  [Signed-in content](#signed-in-content-optional)), but Stow will not manage
-  your sessions for you.
+- **No accounts or session management.** Private, members-only, and many
+  age-restricted videos fail with a clear error unless you supply a cookies
+  file. The desktop Settings panel can import one, and servers can use the data
+  folder (see [Other sites and signed-in content](#other-sites-and-signed-in-content-optional)),
+  but Stow will not log in for you or refresh expired cookies.
 - **M4A audio only.** MP3 is shown as “coming soon” rather than silently doing
   something else.
 - **No automatic install.** **Check for updates** in the footer compares Stow

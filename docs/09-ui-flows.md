@@ -249,17 +249,29 @@ These map to `POST /api/jobs` `options`.
 
 ### Global settings
 
-v0.1 has no settings page. Environment variables configure paths, port, token, and max jobs. The UI shows:
+The header has a **Settings** (gear) button on the computer running Stow. It
+opens a native `<dialog>` with two controls:
+
+- **Other sites** — a switch that turns the generic URL path on or off. The
+  setting is saved in `desktop.json` and read on each resolve/job request, so no
+  restart is needed.
+- **Cookies** — shows whether a `cookies.txt` is in use, imports a Netscape
+  export (512 KB cap, validated before writing), and removes the imported copy.
+  The file contents are never displayed or returned.
+
+The panel is hidden on paired phones, and the mutation routes reject non-loopback
+clients. `STOW_ALLOW_ANY_URL` still sets the initial value for headless servers;
+once the switch is used, the saved choice wins. When `STOW_COOKIES_FILE` is set,
+the panel shows the file as externally managed and disables import/remove.
+
+The UI also shows:
 
 - Version + yt-dlp version in the footer.
 - “Saving to …” path.
 - Theme toggle (client-side only).
 
-Cookies are deliberately not in the UI: drop `cookies.txt` in the data folder
-(or set `STOW_COOKIES_FILE`) and restart. There is no upload form, no status
-badge, and no per-site toggle. A future settings drawer must not add a
-credential-upload surface without the CSRF and expiry design sketched in
-ADR-014.
+Cookie imports are loopback-only and capped; a future change must keep the CSRF
+and expiry design in ADR-015.
 
 ---
 

@@ -498,3 +498,32 @@ def test_no_cookie_file_means_no_cookiefile_option(
     monkeypatch.setattr(ytdlp_downloader, "YoutubeDL", capturing_ydl(captured))
     YtDlpDownloader()._extract("https://x.com/a/status/1", JobKind.VIDEO)
     assert "cookiefile" not in captured["options"]
+
+
+def test_default_cookie_file_is_picked_up_without_a_restart(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    captured: dict[str, Any] = {}
+    default = tmp_path / "cookies.txt"
+    downloader = YtDlpDownloader(default_cookies_file=default)
+
+    monkeypatch.setattr(ytdlp_downloader, "YoutubeDL", capturing_ydl(captured))
+    downloader._extract("https://x.com/a/status/1", JobKind.VIDEO)
+    assert "cookiefile" not in captured["options"]
+
+    default.write_text(COOKIE_TEXT, encoding="utf-8")
+    downloader._extract("https://x.com/a/status/1", JobKind.VIDEO)
+    assert captured["snapshot_text"] == COOKIE_TEXT
+
+
+def test_missing_default_cookie_file_is_quiet(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    captured: dict[str, Any] = {}
+    downloader = YtDlpDownloader(default_cookies_file=tmp_path / "cookies.txt")
+    monkeypatch.setattr(ytdlp_downloader, "YoutubeDL", capturing_ydl(captured))
+    with caplog.at_level("DEBUG"):
+        downloader._extract("https://x.com/a/status/1", JobKind.VIDEO)
+    assert "cookiefile" not in captured["options"]
+    assert any(record.levelname == "DEBUG" for record in caplog.records)
+    assert all(record.levelname != "WARNING" for record in caplog.records)

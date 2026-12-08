@@ -14,4 +14,5 @@ def build_downloader(config: Config) -> Downloader:
         resolve_timeout=config.resolve_timeout,
         cache_dir=config.data_dir / "yt-dlp-cache",
         cookies_file=config.cookies_file,
+        default_cookies_file=config.default_cookies_file,
     )

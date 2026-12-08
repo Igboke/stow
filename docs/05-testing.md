@@ -196,9 +196,14 @@ Also test Unicode/IDN homographs, uppercase hosts, trailing dots, and URLs with 
 - `STOW_COOKIES_FILE` is passed to both resolve and download as a temp snapshot;
   the source export is byte-identical afterwards; POSIX snapshots are `0600`; a
   read-only source still works; a missing file falls back to no `cookiefile`.
-- `cookies.txt` in the data directory is picked up automatically and
-  `STOW_COOKIES_FILE` overrides it; a missing explicit path warns and falls back
-  instead of aborting startup.
+- `cookies.txt` in the data directory is picked up automatically, including a
+  file imported after startup; `STOW_COOKIES_FILE` overrides it; a missing
+  explicit path warns and falls back instead of aborting startup.
+- `PATCH /api/settings` updates `allow_any_url` at request time, persists the
+  choice, and rejects loopback-only violations.
+- Cookie import validates Netscape rows, caps the file size, writes `0600`, is
+  loopback-only, and never echoes file contents. Explicit `STOW_COOKIES_FILE`
+  sources are reported as unmanaged and cannot be replaced or deleted.
 
 ---
 

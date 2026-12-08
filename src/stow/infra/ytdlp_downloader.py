@@ -334,13 +334,32 @@ class YtDlpDownloader:
         resolve_timeout: int = 30,
         cache_dir: Path | None = None,
         cookies_file: Path | None = None,
+        default_cookies_file: Path | None = None,
     ) -> None:
         self._ffmpeg_path = ffmpeg_path
         self._resolve_timeout = resolve_timeout
         self._cache_dir = cache_dir
         self._cookies_file = Path(cookies_file) if cookies_file is not None else None
+        self._default_cookies_file = (
+            Path(default_cookies_file) if default_cookies_file is not None else None
+        )
+        self._announced_cookies = self._resolve_cookies_file()
+        if self._announced_cookies is not None:
+            log.info("Cookie file enabled: %s", self._announced_cookies)
+
+    def _resolve_cookies_file(self) -> Path | None:
+        """Return a cookie file that exists right now, if any.
+
+        The default path is checked on every call so an import made through
+        the Settings panel is used by the next job, without a restart. An
+        explicit ``STOW_COOKIES_FILE`` stays authoritative when configured.
+        """
         if self._cookies_file is not None:
-            log.info("Cookie file enabled: %s", self._cookies_file)
+            return self._cookies_file if self._cookies_file.is_file() else None
+        candidate = self._default_cookies_file
+        if candidate is not None and candidate.is_file():
+            return candidate
+        return None
 
     def version(self) -> str:
         return str(getattr(yt_dlp.version, "__version__", "unknown"))
@@ -359,19 +378,25 @@ class YtDlpDownloader:
         a read-only mount, and corrupt results when several jobs run at once.
         Each resolve or download gets its own snapshot instead.
         """
-        if self._cookies_file is None:
+        source = self._resolve_cookies_file()
+        if source is None:
+            if self._cookies_file is None and self._default_cookies_file is not None:
+                log.debug("No cookie file at %s", self._default_cookies_file)
             yield None
             return
+        if source != self._announced_cookies:
+            log.info("Cookie file enabled: %s", source)
+            self._announced_cookies = source
         with tempfile.TemporaryDirectory(
             prefix="stow-cookies-", ignore_cleanup_errors=True
         ) as directory:
             snapshot = Path(directory) / "cookies.txt"
             try:
-                shutil.copyfile(self._cookies_file, snapshot)
+                shutil.copyfile(source, snapshot)
             except OSError as exc:
                 log.warning(
                     "Cookie file unusable (%s): %s; continuing without cookies",
-                    self._cookies_file,
+                    source,
                     exc,
                 )
                 yield None

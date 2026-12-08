@@ -10,12 +10,13 @@ from flask.typing import ResponseReturnValue
 from pydantic import ValidationError
 
 from stow import __version__
-from stow.config import Config
+from stow.config import Config, is_loopback
 from stow.domain.enums import JobStatus
 from stow.domain.errors import (
     BadRequest,
     DiskFull,
     InvalidPath,
+    LocalOnly,
     NotFound,
     WorkerUnavailable,
 )
@@ -26,8 +27,14 @@ from stow.ports.downloader import Downloader
 from stow.ports.files import FileStore
 from stow.services.jobs import JobService
 from stow.services.resolve import ResolveService
+from stow.services.settings import MAX_COOKIE_BYTES, SettingsService
 from stow.services.updates import check_updates
-from stow.web.schemas import CreateJobRequest, JobListQuery, ResolveRequest
+from stow.web.schemas import (
+    CreateJobRequest,
+    JobListQuery,
+    ResolveRequest,
+    UpdateSettingsRequest,
+)
 from stow.web.serializers import serialize_file, serialize_job, serialize_media
 
 log = logging.getLogger(__name__)
@@ -45,6 +52,20 @@ def _jobs() -> JobService:
 
 def _config() -> Config:
     return cast(Config, current_app.extensions["stow_config"])
+
+
+def _settings_service() -> SettingsService:
+    return cast(SettingsService, current_app.extensions["stow_settings"])
+
+
+def _remote_is_local() -> bool:
+    remote = request.remote_addr
+    return True if remote is None else is_loopback(remote)
+
+
+def _require_local_settings() -> None:
+    if not _remote_is_local():
+        raise LocalOnly()
 
 
 def _file_repository() -> SqliteFileRepository:
@@ -82,28 +103,74 @@ def health() -> Response:
     )
 
 
-@bp.get("/settings")
-def settings() -> Response:
+def _settings_payload() -> dict[str, object]:
     config = _config()
+    settings_service = _settings_service()
     store = _file_store()
     usage = shutil.disk_usage(store.root)
     worker_service = current_app.extensions.get("stow_worker")
-    return jsonify(
-        {
-            "version": __version__,
-            "ytdlp": _downloader().version(),
-            "ffmpeg": _downloader().ffmpeg_available(),
-            "worker": bool(worker_service and worker_service.is_running()),
-            "max_jobs": config.max_jobs,
-            "allow_any_url": config.allow_any_url,
-            "data_dir": str(config.data_dir),
-            "downloads_dir": str(store.root),
-            "disk": {
-                "free_bytes": int(usage.free),
-                "total_bytes": int(usage.total),
-            },
-        }
-    )
+    return {
+        "version": __version__,
+        "ytdlp": _downloader().version(),
+        "ffmpeg": _downloader().ffmpeg_available(),
+        "worker": bool(worker_service and worker_service.is_running()),
+        "max_jobs": config.max_jobs,
+        "allow_any_url": settings_service.allow_any_url,
+        "local": _remote_is_local(),
+        "cookies": settings_service.cookies_status(),
+        "data_dir": str(config.data_dir),
+        "downloads_dir": str(store.root),
+        "disk": {
+            "free_bytes": int(usage.free),
+            "total_bytes": int(usage.total),
+        },
+    }
+
+
+@bp.get("/settings")
+def settings() -> Response:
+    return jsonify(_settings_payload())
+
+
+@bp.patch("/settings")
+def update_settings() -> Response:
+    _require_local_settings()
+    raw = request.get_json(silent=True)
+    if raw is None:
+        raise BadRequest(
+            "Send a JSON object.",
+            hint='Expected {"allow_any_url": true}.',
+        )
+    try:
+        payload = UpdateSettingsRequest.model_validate(raw)
+    except ValidationError as exc:
+        raise BadRequest(
+            "Check the setting and try again.",
+            hint='Send {"allow_any_url": true|false}.',
+        ) from exc
+    _settings_service().set_allow_any_url(payload.allow_any_url)
+    return jsonify(_settings_payload())
+
+
+@bp.post("/settings/cookies")
+def import_cookies() -> ResponseReturnValue:
+    _require_local_settings()
+    upload = request.files.get("file")
+    if upload is None:
+        raise BadRequest(
+            "Choose a cookies.txt file.",
+            hint="Export a Netscape cookies.txt from your browser and select it here.",
+        )
+    raw = upload.read(MAX_COOKIE_BYTES + 1)
+    cookies = _settings_service().import_cookies(raw)
+    return jsonify({"cookies": cookies}), 201
+
+
+@bp.delete("/settings/cookies")
+def delete_cookies() -> Response:
+    _require_local_settings()
+    _settings_service().remove_cookies()
+    return Response(status=204)
 
 
 @bp.get("/updates")
@@ -181,7 +248,7 @@ def resolve() -> Response:
 
     media = ResolveService(
         _downloader(),
-        allow_any_url=_config().allow_any_url,
+        allow_any_url=lambda: _settings_service().allow_any_url,
     ).resolve(payload.url, payload.mode)
     return jsonify(serialize_media(media))
 

@@ -52,8 +52,8 @@ Local-first solves all of it: free, private, residential IP, unlimited disk, and
 
 | Area | Included |
 |---|---|
-| Input | YouTube watch, share (`youtu.be`), Shorts, playlist, and watch-with-list URLs; other public yt-dlp sites with `STOW_ALLOW_ANY_URL=1` |
-| Access | Public content with no setup; optional Netscape `cookies.txt` in the data folder for signed-in content (no upload UI) |
+| Input | YouTube watch, share (`youtu.be`), Shorts, playlist, and watch-with-list URLs; other public yt-dlp sites with the Settings toggle or `STOW_ALLOW_ANY_URL=1` |
+| Access | Public content with no setup; optional Netscape `cookies.txt` imported in desktop Settings or placed in the data folder for signed-in content |
 | Media | Single video, playlist, playlist subset |
 | Quality | Best available, 1080p, 720p, 480p, audio-only (M4A), custom format ID |
 | Processing | Merge video+audio with bundled ffmpeg; MP4 output by default |

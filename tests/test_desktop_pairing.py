@@ -75,6 +75,35 @@ def test_explicit_environment_disables_management(tmp_path: Path) -> None:
     assert config == base
 
 
+def test_load_desktop_config_applies_saved_any_url_choice(tmp_path: Path) -> None:
+    store = DesktopSettingsStore(tmp_path / "desktop.json")
+    store.save(DesktopSettings(allow_any_url=True))
+
+    config, _ = load_desktop_config(make_config(tmp_path), store, env={})
+    assert config.allow_any_url is True
+
+
+def test_phone_changes_preserve_the_saved_any_url_choice(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    install_immediate_timers(monkeypatch)
+    config = make_config(tmp_path)
+    harness = RuntimeHarness(tmp_path, config)
+    harness.store.save(DesktopSettings(allow_any_url=True))
+    harness.runtime.start()
+
+    harness.runtime.enable()
+    assert harness.store.load() == DesktopSettings(
+        phone_access=True,
+        token=harness.runtime.config.token,
+        allow_any_url=True,
+    )
+
+    harness.runtime.disable()
+    assert harness.store.load() == DesktopSettings(allow_any_url=True)
+    harness.runtime.stop()
+
+
 class FakeServer:
     def __init__(self, host: str, port: int, threads: int) -> None:
         self.host = host

@@ -44,8 +44,12 @@ async function request(path, { method = "GET", body, headers = {} } = {}) {
 
   let payload;
   if (body !== undefined) {
-    requestHeaders["Content-Type"] = "application/json";
-    payload = JSON.stringify(body);
+    if (body instanceof FormData) {
+      payload = body;
+    } else {
+      requestHeaders["Content-Type"] = "application/json";
+      payload = JSON.stringify(body);
+    }
   }
 
   let response;
@@ -103,6 +107,20 @@ export const api = {
 
   settings() {
     return request("/api/settings");
+  },
+
+  updateSettings(values) {
+    return request("/api/settings", { method: "PATCH", body: values });
+  },
+
+  importCookies(file) {
+    const body = new FormData();
+    body.append("file", file, "cookies.txt");
+    return request("/api/settings/cookies", { method: "POST", body });
+  },
+
+  deleteCookies() {
+    return request("/api/settings/cookies", { method: "DELETE" });
   },
 
   checkUpdates() {

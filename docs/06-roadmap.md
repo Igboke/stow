@@ -286,7 +286,7 @@ Pick based on real feedback, not speculation:
 
 ---
 
-## Release checklist (v0.4.0)
+## Release checklist (v0.5.0)
 
 - [ ] Version bumped in `pyproject.toml` and `__init__.py`.
 - [ ] Changelog written (user-facing first).

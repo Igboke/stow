@@ -93,6 +93,15 @@ def test_cookies_file_is_optional(tmp_path: Path) -> None:
     assert config.cookies_file is None
 
 
+def test_default_cookies_file_is_known_before_it_exists(tmp_path: Path) -> None:
+    config = make_config(tmp_path)
+    assert config.default_cookies_file == tmp_path / "data" / "cookies.txt"
+    assert config.cookies_file_explicit is False
+
+    explicit = make_config(tmp_path, cookies_file=tmp_path / "other.txt")
+    assert explicit.cookies_file_explicit is True
+
+
 def test_missing_cookies_file_is_ignored(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level("WARNING"):
         config = make_config(tmp_path, cookies_file=tmp_path / "absent.txt")

@@ -14,6 +14,9 @@
 - [x] Update-check tests: version comparison, partial failures, no auto-install
 - [x] Cookie tests: data-dir auto-detect, `STOW_COOKIES_FILE` override, per-job
       snapshot isolation, `0600` mode, read-only source, missing-path fallback
+- [x] Settings tests: runtime `allow_any_url` toggle, persistence and env
+      override, loopback-only mutations, cookie import/remove, Netscape
+      validation, size cap, explicit-source protection
 - [x] `docker compose config`
 - [x] Docker image builds (linux/amd64) and runs with `STOW_FAKE=1`
 - [x] Docker healthcheck path returns healthy
@@ -21,9 +24,11 @@
 - [x] Image size under 400 MB (339 MB)
 - [x] Standalone Linux x64 build, smoke test, and bundle size under 250 MB
 - [x] Standalone Windows, macOS arm64, and macOS x64 builds from the `v0.4.0` tag
+- [ ] Standalone Windows, macOS arm64, and macOS x64 builds from the `v0.5.0` tag
 - [x] Runner labels are current (`windows-latest`, `macos-15`,
       `macos-15-intel`, `ubuntu-22.04`)
 - [x] GitHub Release `v0.4.0` published with all four artifacts
+- [ ] GitHub Release `v0.5.0` published with all four artifacts
 - [x] Security review documented in [`10-security-review.md`](10-security-review.md)
 
 ## Local performance spot check (fake backend)
@@ -41,8 +46,8 @@ YouTube and the connection.
 
 ## Release content
 
-- [ ] Version bumped in `pyproject.toml` and `src/stow/__init__.py`
-- [ ] `CHANGELOG.md` reviewed
+- [x] Version bumped in `pyproject.toml` and `src/stow/__init__.py`
+- [x] `CHANGELOG.md` reviewed
 - [x] `README.md` install, Docker, and standalone sections
 - [x] `THIRD_PARTY_NOTICES.md`
 - [x] Privacy and terms note
@@ -85,6 +90,11 @@ Also verify:
 - [ ] Dialog at 375 px and 1440 px: no horizontal scroll, QR scannable
 - [ ] Downloads folder path matches the footer
 - [ ] Cookie file: `cookies.txt` in the data folder is logged as enabled at startup; removing it keeps public downloads working
+- [ ] Settings gear opens on the computer and is hidden in a paired phone
+- [ ] **Other sites** toggle accepts an X/Twitter link immediately and YouTube-only returns after turning it off
+- [ ] **Cookies → Choose cookies.txt** imports an export, survives a restart, and downloads a gated post
+- [ ] Cookies are not visible in the UI, `stow.log`, or `/api/settings`, and the original export is unchanged
+- [ ] **Remove** deletes only the imported copy; with `STOW_COOKIES_FILE` set, the panel shows it as externally managed
 - [ ] A non-technical tester can complete the first-run flow unaided, including phone pairing
 
 ## Release commands
@@ -104,7 +114,7 @@ docker compose down
 make standalone
 
 # Tag after manual sign-off
-git tag -a v0.4.0 -m "Stow 0.4.0"
+git tag -a v0.5.0 -m "Stow 0.5.0"
 git push origin main --tags
 ```
 

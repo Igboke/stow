@@ -30,3 +30,9 @@ def test_build_downloader_passes_cookies_file(config: Config, tmp_path: Path) ->
     downloader = build_downloader(replace(config, cookies_file=cookies))
     assert isinstance(downloader, YtDlpDownloader)
     assert downloader._cookies_file == cookies
+
+
+def test_build_downloader_can_pick_up_a_later_import(config: Config) -> None:
+    downloader = build_downloader(config)
+    assert isinstance(downloader, YtDlpDownloader)
+    assert downloader._default_cookies_file == config.default_cookies_file

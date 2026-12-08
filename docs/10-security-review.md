@@ -20,8 +20,9 @@ API, unsafe filesystem writes, and accidental network exposure.
 - Canonicalizes YouTube links to `https://www.youtube.com/...` before storing or
   passing to yt-dlp.
 - `youtu.be`, watch, shorts, live, embed, and playlist forms are covered by tests.
-- `STOW_ALLOW_ANY_URL=1` is an explicit opt-in for other public yt-dlp sites. It
-  remains off by default. The generic path:
+- `STOW_ALLOW_ANY_URL=1` (or the desktop **Other sites** switch) is an explicit
+  opt-in for other public yt-dlp sites. It remains off by default. The generic
+  path:
   - rejects IP literals, `localhost`, `.local`, `.internal`, `.home.arpa`, and
     `.lan`;
   - rejects credentials, non-default ports, whitespace, and non-HTTP(S) schemes;
@@ -99,6 +100,22 @@ API, unsafe filesystem writes, and accidental network exposure.
 - The desktop live toggle owns the Waitress server and rolls back to the
   previous bind if the new one fails, rather than leaving the app offline.
 
+### Local settings and cookie import
+
+- `PATCH /api/settings`, `POST /api/settings/cookies`, and
+  `DELETE /api/settings/cookies` accept loopback requests only. A paired phone
+  gets `403 local_only` even with a valid token.
+- The import is multipart with a hard 512 KB cookie cap (576 KB request cap).
+  Rows must parse as Netscape cookies; the value is never logged or echoed.
+- Import writes to `<data dir>/cookies.txt` through a same-directory temporary
+  file, `0600`, then `os.replace`. An existing export is not read, rewritten, or
+  followed through a symlink.
+- `DELETE` removes only the managed data-folder copy. When `STOW_COOKIES_FILE`
+  points elsewhere, the panel reports the source as unmanaged and refuses to
+  replace or delete it.
+- The **Other sites** choice is stored in `desktop.json` beside the phone token
+  (atomic, `0600`) and applied on later starts, overriding the env default.
+
 ### Browser hardening
 
 - `web/headers.py` sends:
@@ -165,11 +182,12 @@ API, unsafe filesystem writes, and accidental network exposure.
   signed-in session. Stow treats that file as a bearer secret: it is copied once
   per job into a private `0600` temp snapshot, the contents are never logged or
   returned by the API, and the original is never rewritten (yt-dlp's cookie
-  refresh goes to the snapshot). There is no upload UI, so the file must be
-  placed on disk by someone with filesystem access. A missing or unreadable
-  file is ignored with a warning so the app still starts for public downloads.
-  Without cookies, X/Twitter posts that hide adult or sensitive media still
-  return `no_media`.
+  refresh goes to the snapshot). The desktop **Settings → Cookies** import is
+  loopback-only, caps the upload at 512 KB, validates Netscape rows, and writes
+  the copy `0600`; a server must still place the file on disk. A missing or
+  unreadable file is ignored with a warning so the app still starts for public
+  downloads. Without cookies, X/Twitter posts that hide adult or sensitive media
+  still return `no_media`.
 - A cookie file carries the same authority as a signed-in browser session.
   Anyone who can read the data directory can act as that account on that site.
   Prefer a secondary account, keep the data directory private, and remove

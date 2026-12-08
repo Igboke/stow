@@ -63,6 +63,7 @@ class ErrorCode(StrEnum):
     INVALID_PATH = "invalid_path"
     UNAUTHORIZED = "unauthorized"
     PAIRING_UNAVAILABLE = "pairing_unavailable"
+    LOCAL_ONLY = "local_only"
     NOT_FOUND = "not_found"
     CONFLICT = "conflict"
     PAYLOAD_TOO_LARGE = "payload_too_large"

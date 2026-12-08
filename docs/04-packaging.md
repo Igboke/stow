@@ -273,11 +273,12 @@ the local token URL. The **Phone** panel shows the pairing QR.
 | macOS | `~/Library/Application Support/Stow` | `~/Downloads/Stow` |
 | Linux | `~/.local/share/Stow` | `~/Downloads/Stow` |
 
-Override with `STOW_DATA_DIR` / `STOW_DOWNLOAD_DIR`. The UI shows the active paths in the library footer. `data/desktop.json` stores the phone-access choice and token; it is written atomically with `0600` permissions where supported.
+Override with `STOW_DATA_DIR` / `STOW_DOWNLOAD_DIR`. The UI shows the active paths in the library footer. `data/desktop.json` stores the phone-access choice, token, and **Other sites** toggle; it is written atomically with `0600` permissions where supported.
 
-A Netscape `cookies.txt` in the data directory is picked up automatically at
-startup; `STOW_COOKIES_FILE` overrides it. This is the only cookie mechanism, so
-standalone users never have to set an environment variable.
+A Netscape `cookies.txt` in the data directory is picked up automatically. In
+the standalone app, **Settings → Cookies** imports it and the next job uses it
+without a restart; servers can drop the file in the data directory or set
+`STOW_COOKIES_FILE`. Standalone users never have to set an environment variable.
 
 ### ffmpeg bundling
 

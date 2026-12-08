@@ -68,7 +68,11 @@ advanced, opt-in step:
 1. In a browser where you are signed in, export the site's cookies as a
    Netscape `cookies.txt` (browser extensions such as "Get cookies.txt
    LOCALLY" do this; keep the file private).
-2. Save it in Stow's data folder, then restart Stow:
+2. In the desktop app, open **Settings → Cookies** and choose the file. It is
+   validated, saved in Stow's data folder, and used by the next job; no restart
+   is needed.
+
+   For `stow serve` or Docker, save it in the data folder and restart:
 
    | Where Stow runs | Put the file here |
    |---|---|
@@ -77,12 +81,11 @@ advanced, opt-in step:
    | Linux | `~/.local/share/Stow/cookies.txt` |
    | Docker | `./data/cookies.txt` on the host (`/data/cookies.txt` in the container) |
 
-   Stow logs `Cookie file enabled: …` at startup. There is no upload button:
-   placing the file is the whole setup. If you keep the file elsewhere, set
-   `STOW_COOKIES_FILE=/path/to/cookies.txt`; a path that does not exist is
-   ignored with a warning, and Stow still starts. In Docker the file must be
-   readable by the container user (`STOW_UID`, `1000` by default); read-only
-   mounts work.
+   Stow logs `Cookie file enabled: …` when a file is found. If you keep the file
+   elsewhere, set `STOW_COOKIES_FILE=/path/to/cookies.txt`; the Settings panel
+   then shows it as externally managed. A path that does not exist is ignored
+   with a warning, and Stow still starts. In Docker the file must be readable by
+   the container user (`STOW_UID`, `1000` by default); read-only mounts work.
 
 Stow copies the file for each job, so your export is never modified. One file
 can hold cookies for several sites; yt-dlp only sends the entries that match the
@@ -94,16 +97,18 @@ to download.
 
 ### A non-YouTube link is rejected
 
-Non-YouTube support is off by default. Start Stow with
-`STOW_ALLOW_ANY_URL=1` (or set it in `.env` for Docker), then retry. Stow still
+Non-YouTube support is off by default. In the desktop app, open **Settings** and
+turn on **Other sites**. For `stow serve` or Docker, start Stow with
+`STOW_ALLOW_ANY_URL=1` (or set it in `.env`), then restart, and retry. Stow still
 rejects `localhost`, `.local`/`.internal` names, IP literals, and hosts that
 resolve to private addresses. The site must also have a working yt-dlp
 extractor.
 
-In the standalone app, environment variables must be set for the app process
-itself. A variable you exported in a terminal elsewhere is not inherited when
-you double-click the icon. On Windows, quit Stow completely, then launch it from
-PowerShell so it picks the setting up:
+Environment variables must be set for the `stow serve` process itself. In the
+standalone app, a variable you exported in a terminal elsewhere is not inherited
+when you double-click the icon; use the Settings toggle instead. If you must use
+the environment variable, quit Stow completely and launch it from PowerShell so
+it picks the setting up:
 
 ```powershell
 $env:STOW_ALLOW_ANY_URL = "1"
@@ -111,7 +116,8 @@ $env:STOW_ALLOW_ANY_URL = "1"
 ```
 
 macOS/Linux standalone builds work the same way from a terminal, or you can set
-a system-wide variable and restart the app.
+a system-wide variable and restart the app. Once the Settings switch is used, the
+saved choice overrides the environment on later starts.
 
 ### `no_media`: “No downloadable video was found”
 

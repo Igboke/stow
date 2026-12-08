@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import replace
 
 from stow.domain.enums import JobKind, ResolveMode, UrlKind
@@ -14,12 +15,21 @@ ResolvedMedia = VideoInfo | PlaylistInfo
 class ResolveService:
     """Validate a link, ask the engine, and return normalized metadata."""
 
-    def __init__(self, downloader: Downloader, *, allow_any_url: bool = False) -> None:
+    def __init__(
+        self,
+        downloader: Downloader,
+        *,
+        allow_any_url: bool | Callable[[], bool] = False,
+    ) -> None:
         self._downloader = downloader
         self._allow_any_url = allow_any_url
 
+    def _allow(self) -> bool:
+        value = self._allow_any_url
+        return value() if callable(value) else value
+
     def resolve(self, url: str, mode: ResolveMode = ResolveMode.AUTO) -> ResolvedMedia:
-        parsed = classify_url(url, allow_any_url=self._allow_any_url)
+        parsed = classify_url(url, allow_any_url=self._allow())
         target = apply_mode(parsed, mode)
 
         if parsed.kind is UrlKind.UNKNOWN and target.kind is UrlKind.UNKNOWN:

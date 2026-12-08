@@ -5,6 +5,7 @@ import { renderLibrary } from "./library.js";
 import { renderMedia } from "./media.js";
 import { initPairing } from "./pairing.js";
 import { renderQueue } from "./queue.js";
+import { initSettings, noteSettings } from "./settings.js";
 import { initTheme } from "./theme.js";
 import { showToast } from "./toast.js";
 
@@ -327,25 +328,30 @@ function updateDiskWarning(freeBytes) {
 async function loadSettings() {
   try {
     const settings = await api.settings();
-    state.settings = settings;
-    updateIntakeCopy();
-    updateBlockedState();
-    setDiskFree(settings.disk?.free_bytes);
-    if (els.ytdlpVersion) {
-      els.ytdlpVersion.textContent = settings.ytdlp || "—";
-    }
-    if (els.appVersion) {
-      els.appVersion.textContent = settings.version || els.appVersion.textContent;
-    }
-    if (els.savePathFooter) {
-      els.savePathFooter.textContent = settings.downloads_dir || "—";
-    }
-    renderBanners();
+    applySettings(settings);
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401) {
       showToast(error.message || "Couldn’t read Stow’s settings.", { error: true });
     }
   }
+}
+
+function applySettings(settings) {
+  state.settings = settings;
+  updateIntakeCopy();
+  updateBlockedState();
+  setDiskFree(settings.disk?.free_bytes);
+  if (els.ytdlpVersion) {
+    els.ytdlpVersion.textContent = settings.ytdlp || "—";
+  }
+  if (els.appVersion) {
+    els.appVersion.textContent = settings.version || els.appVersion.textContent;
+  }
+  if (els.savePathFooter) {
+    els.savePathFooter.textContent = settings.downloads_dir || "—";
+  }
+  renderBanners();
+  noteSettings(settings);
 }
 
 async function loadLibrary() {
@@ -581,6 +587,7 @@ function init() {
   tokenFromUrl();
   wireEvents();
   initPairing();
+  initSettings({ onChanged: applySettings });
   void bootstrap();
 }
 

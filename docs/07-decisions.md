@@ -261,7 +261,7 @@ archive, Docker pull, or `pip`).
 
 ## ADR-014 — Cookies as an opt-in file, never a UI feature
 
-**Status:** accepted (v0.4)
+**Status:** accepted (v0.4); the UI/import parts are superseded by ADR-015 (v0.5)
 
 **Context:** Gated content (X/Twitter sensitive posts, private videos, some
 TikTok links) needs a signed-in session. yt-dlp supports two mechanisms:
@@ -271,17 +271,18 @@ standalone bundle, and it is OS/browser specific.
 
 **Decision:** Support `cookiefile` only. Stow reads `cookies.txt` from its data
 directory automatically and lets `STOW_COOKIES_FILE` override the location.
-There is no upload endpoint and no settings UI, so Stow never becomes a
-credential store. Each resolve/download gets a private temp copy of the file;
-yt-dlp's refreshed-cookie write-back lands in that copy, never in the operator's
-export. A missing explicit path logs a warning and falls back to the data folder
-(or to no cookies), rather than refusing to start: an optional feature must not
-take public downloads down with it. A file that disappears at runtime degrades
-the same way.
+Each resolve/download gets a private temp copy of the file; yt-dlp's
+refreshed-cookie write-back lands in that copy, never in the operator's export.
+A missing explicit path logs a warning and falls back to the data folder (or to
+no cookies), rather than refusing to start: an optional feature must not take
+public downloads down with it. A file that disappears at runtime degrades the
+same way. A local-only import surface was added later in ADR-015; it targets the
+same data-folder file.
 
 **Consequences:**
 
-- Basic users never see cookies; public downloads are unchanged.
+- Basic users never see cookies unless they open Settings; public downloads are
+  unchanged.
 - The data-folder convention works in every packaging mode, including
   double-click standalone apps where setting an environment variable would be
   unreasonable. Docker uses the already-mounted `./data` folder.
@@ -294,9 +295,53 @@ the same way.
   diagnostic.
 - No cross-site cookie leakage: the jar only sends cookies whose domain matches
   the URL being downloaded.
-- A future UI would need a credential-upload surface, CSRF and CSRF-adjacent
-  protections, and an expiry story. None of that is worth it for a feature most
-  users never need.
+- The local import in ADR-015 keeps the credential surface limited to the
+  computer running Stow: loopback-only, size-capped, validated, and `0600`.
+
+---
+
+## ADR-015 — Desktop Settings panel for other sites and cookies
+
+**Status:** accepted (v0.5)
+
+**Context:** ADR-014 made cookies a file-drop feature and ADR-008 made other
+sites an environment-variable opt-in. Both are reasonable for `stow serve` and
+Docker, but the standalone Windows app is the non-technical path. A friend who
+double-clicks an icon cannot export a shell variable, and expecting them to find
+`%LOCALAPPDATA%\Stow` is a support burden. The alternative — a curated default
+host allowlist — would not fix cookies and would grow a security-sensitive list.
+
+**Decision:** Add a local-only **Settings** dialog with two controls:
+
+- **Other sites** toggles `allow_any_url` at runtime. `ResolveService` and
+  `JobService` read a callable, not a value captured at construction. The choice
+  is stored in `desktop.json` as tri-state: absent means the environment default
+  still applies; after the user flips it, the saved boolean wins on later starts.
+- **Cookies** imports a Netscape `cookies.txt`. The file is validated, capped at
+  512 KB, written atomically to `<data dir>/cookies.txt` with `0600`, and picked
+  up by the downloader's per-job existence check without a restart. The API
+  returns only `{configured, updated_at, managed}` — never names, values, or the
+  path.
+
+Both mutation routes (and the toggle) require a loopback `remote_addr`, matching
+the pairing enable/disable guard. The dialog is hidden when `/api/settings`
+reports `local: false`. `STOW_COOKIES_FILE` remains authoritative: the panel
+reports that source as unmanaged and disables import/remove, so a user's export
+is never replaced or deleted.
+
+**Consequences:**
+
+- The Windows/macOS app works without environment variables or a terminal.
+- Headless `stow serve` and Docker keep the file/env workflow; the Settings
+  panel appears but is only reachable from the host itself.
+- Persistence is a small private JSON file, not the unused SQLite `settings`
+  table. A corrupt file falls back to defaults without blocking startup.
+- Importing is not the same as refreshing: expired cookies still require a new
+  export, and Stow never logs in or manages sessions.
+- The body limit stays 64 KB for JSON; only the cookie route accepts a larger
+  multipart body, capped at 576 KB including overhead.
+- The logging fix that keeps `stow.log` alive in the desktop build ships with
+  this panel so the new feature is diagnosable.
 
 ---
 
@@ -306,9 +351,9 @@ the same way.
 |---|---|---|---|
 | 1 | Product name | “Stow” (working title) | Before M4 |
 | 2 | Windows-only first release? | Build all three, but test Windows first | M7 |
-| 3 | Cookies upload in MVP? | Decided: no UI; opt-in `STOW_COOKIES_FILE` (ADR-014) | Done |
+| 3 | Cookies upload in MVP? | Decided: local-only Settings import; `STOW_COOKIES_FILE` overrides (ADR-014, ADR-015) | Done |
 | 4 | Library layout | Flat root; playlist subfolders | M1 |
 | 5 | Audio default | M4A (no re-encode) | M1 |
 | 6 | Default port | 8080, auto-fallback standalone | M1 |
 | 7 | Code signing | Defer; document warnings | M7 |
-| 8 | Non-YouTube sites | Decided: opt-in via `STOW_ALLOW_ANY_URL=1` | v0.3 |
+| 8 | Non-YouTube sites | Decided: Settings toggle, or `STOW_ALLOW_ANY_URL=1` for servers | v0.5 |

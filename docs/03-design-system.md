@@ -223,7 +223,7 @@ Selected items: 2px `--red` outline, red index number, small check mark. Unselec
 
 - Wordmark “Stow” in Bricolage 24px, tight tracking.
 - Subtitle “local video archive” in Plex Mono 11px, muted.
-- Right side: disk-free indicator (mono, updates on load), **Phone** (opens the pairing dialog), and theme toggle (sun/moon icon, `aria-pressed`).
+- Right side: disk-free indicator (mono, updates on load), **Phone** (opens the pairing dialog), **Settings** (gear, local computer only), and theme toggle (sun/moon icon, `aria-pressed`).
 - 1px bottom rule. No logo mark needed; the wordmark is the mark.
 
 ### URL intake
@@ -272,6 +272,14 @@ Selected items: 2px `--red` outline, red index number, small check mark. Unselec
 - Empty: “No files yet. Your downloads will appear here.” with a simple dashed frame illustration.
 - Footer: “Saving to …” path + Copy path. In Docker, this is `/downloads` inside the container; the README explains the host path.
 - If free space < 1 GB, a warning line appears above the table.
+
+### Settings dialog
+
+- Same native `<dialog>` sheet as pairing: ruled section blocks, no card shadows.
+- **Other sites:** label, one-line explanation, and a 46×26 switch built from a real checkbox; the track and knob are the only rounded shapes.
+- **Cookies:** status stamp (`On` in `--ok`, `Not set` in muted), a `Choose cookies.txt` secondary button, and a two-step red **Confirm: remove cookies** action.
+- Copy stays plain: “Needed for private or signed-in content.” The file name is shown, never its contents.
+- Hidden from paired phones; shown only when `GET /api/settings` reports `local: true`.
 
 ### Status stamps
 

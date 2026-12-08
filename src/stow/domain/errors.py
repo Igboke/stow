@@ -142,6 +142,13 @@ class PairingUnavailable(StowError):
     default_message = "Phone access can't be changed from this Stow window."
 
 
+class LocalOnly(StowError):
+    code = ErrorCode.LOCAL_ONLY
+    http_status = 403
+    default_message = "Change this setting on the computer running Stow."
+    default_hint = "Settings are only editable from the computer itself, not from a phone."
+
+
 class NotFound(StowError):
     code = ErrorCode.NOT_FOUND
     http_status = 404

@@ -51,6 +51,22 @@ def test_enabled_without_token_is_discarded(
     assert "settings_missing_token" in caplog.text
 
 
+def test_allow_any_url_is_tri_state(tmp_path: Path) -> None:
+    path = tmp_path / "desktop.json"
+    store = DesktopSettingsStore(path)
+
+    store.save(DesktopSettings(allow_any_url=True))
+    assert store.load().allow_any_url is True
+    assert json.loads(path.read_text(encoding="utf-8"))["allow_any_url"] is True
+
+    store.save(DesktopSettings(allow_any_url=False))
+    assert store.load().allow_any_url is False
+
+    store.save(DesktopSettings())
+    assert store.load().allow_any_url is None
+    assert "allow_any_url" not in json.loads(path.read_text(encoding="utf-8"))
+
+
 def test_failed_save_does_not_leave_temporary_files(tmp_path: Path) -> None:
     path = tmp_path / "desktop.json"
     path.mkdir()

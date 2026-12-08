@@ -132,7 +132,7 @@ or disabled tokens render a small explanatory page with HTTP `410`.
 | Code | HTTP | Meaning |
 |---|---|---|
 | `bad_request` | 400 | Malformed JSON/body |
-| `invalid_url` | 400 | Not an allowed URL (YouTube-only unless `STOW_ALLOW_ANY_URL=1`) |
+| `invalid_url` | 400 | Not an allowed URL (YouTube-only unless the Other sites toggle or `STOW_ALLOW_ANY_URL=1` is on) |
 | `unsupported_url` | 422 | yt-dlp does not support the URL |
 | `unavailable` | 422 | Video/playlist unavailable |
 | `private` | 422 | Private/login-required content |
@@ -150,6 +150,7 @@ or disabled tokens render a small explanatory page with HTTP `410`.
 | `invalid_path` | 400 | Unsafe library path (traversal/symlink escape) |
 | `unauthorized` | 401 | Missing/wrong token |
 | `pairing_unavailable` | 409 | Phone access cannot be changed in this mode or from this device |
+| `local_only` | 403 | Settings can only be changed from the computer running Stow |
 | `not_found` | 404 | Unknown job/file/route |
 | `conflict` | 409 | Illegal state transition (e.g. cancel a completed job) |
 | `payload_too_large` | 413 | Body over the limit |
@@ -226,12 +227,18 @@ Requires token if configured.
 
 ```json
 {
-  "version": "0.4.0",
+  "version": "0.5.0",
   "ytdlp": "2026.12.01",
   "ffmpeg": true,
   "worker": true,
   "max_jobs": 1,
   "allow_any_url": false,
+  "local": true,
+  "cookies": {
+    "configured": true,
+    "updated_at": "2026-12-08T09:14:02Z",
+    "managed": true
+  },
   "data_dir": "/data",
   "downloads_dir": "/downloads",
   "disk": {
@@ -242,10 +249,58 @@ Requires token if configured.
 ```
 
 - Paths are shown in the UI footer so the user knows where files go.
-- `allow_any_url` mirrors `STOW_ALLOW_ANY_URL`. When true, `/api/resolve` and
+- `allow_any_url` reflects the runtime switch. When true, `/api/resolve` and
   `/api/jobs` accept public non-YouTube URLs supported by yt-dlp.
-- Settings are env-driven; there is no `PATCH` yet.
+- `local` is true when the request came from loopback. The Settings gear is
+  hidden when false.
+- `cookies` reports status only. `updated_at` is the file mtime in UTC or
+  `null`, `managed` is false when `STOW_COOKIES_FILE` owns the source, and the
+  file contents are never returned.
 - Theme is client-side (`localStorage`), not an API setting.
+
+### `PATCH /api/settings`
+
+Editable from loopback only. Requires the token when one is configured.
+
+```json
+{ "allow_any_url": true }
+```
+
+Returns the same payload as `GET /api/settings`. The choice is saved in
+`desktop.json` and applied to later requests and restarts. A non-loopback
+request returns `403 local_only`.
+
+### `POST /api/settings/cookies`
+
+Editable from loopback only. Multipart form field `file` containing a Netscape
+`cookies.txt` (maximum 512 KB). The import is validated, written atomically to
+`<data dir>/cookies.txt` with `0600`, and used by the next resolve/download
+without a restart.
+
+```bash
+curl -F "file=@cookies.txt" http://127.0.0.1:8080/api/settings/cookies
+```
+
+```json
+{
+  "cookies": {
+    "configured": true,
+    "updated_at": "2026-12-08T09:14:02Z",
+    "managed": true
+  }
+}
+```
+
+- Empty, oversized, non-UTF-8, or malformed files return `400 bad_request`.
+- When `STOW_COOKIES_FILE` points elsewhere, returns `409 conflict` and leaves
+  that file untouched.
+- The response never contains cookie names, values, or the path.
+
+### `DELETE /api/settings/cookies`
+
+Editable from loopback only. Removes the managed `<data dir>/cookies.txt`.
+Returns `204`, and is idempotent. An externally managed source returns
+`409 conflict`.
 
 ---
 
@@ -628,6 +683,8 @@ curl -OJ http://127.0.0.1:8080/api/library/<id>/file
 |---|---|
 | URL length | 2048 chars |
 | JSON body | 64 KB |
+| Cookie import request | 576 KB (multipart overhead; file cap below) |
+| Cookie file | 512 KB |
 | Playlist entries resolved | 500 (truncated flag beyond) |
 | `playlist_items` length | 2000 chars |
 | Custom format length | 200 chars |
@@ -642,10 +699,7 @@ curl -OJ http://127.0.0.1:8080/api/library/<id>/file
 
 ## Future endpoints (not in v0.1)
 
-- `POST /api/settings/cookies` — not planned. Cookie support is opt-in through
-  `STOW_COOKIES_FILE` so it never becomes a credential-upload surface.
-- `DELETE /api/settings/cookies` — not planned.
-- `PATCH /api/settings` — `skip_existing`, `max_jobs`.
+- `PATCH /api/settings` — additional keys such as `max_jobs` and `skip_existing`.
 - `POST /api/jobs/:id/pause` / `resume` (yt-dlp resume is file-based; pausing is not trivial).
 - `GET /api/library/:id/thumbnail` — cached thumbnail for the library.
 - `POST /api/library/:id/reveal` — desktop-only “open folder”.

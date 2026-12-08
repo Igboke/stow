@@ -116,17 +116,25 @@ def load_desktop_config(
     management to the person who started Stow.
     """
     source = os.environ if env is None else env
+    settings = store.load()
+    if settings.allow_any_url is not None:
+        base = replace(base, allow_any_url=settings.allow_any_url)
     if source.get("STOW_HOST") or source.get("STOW_TOKEN"):
         return base, False
 
-    settings = store.load()
     if not settings.phone_access:
         return replace(base, host="127.0.0.1", token=None), True
 
     token = settings.token
     if token is None or len(token) < 24:
         token = secrets.token_urlsafe(32)
-        store.save(DesktopSettings(phone_access=True, token=token))
+        store.save(
+            DesktopSettings(
+                phone_access=True,
+                token=token,
+                allow_any_url=settings.allow_any_url,
+            )
+        )
     return (
         replace(
             base,
@@ -192,7 +200,7 @@ class DesktopRuntime:
                 token=token,
                 allow_unauthenticated_bind=False,
             )
-            self.store.save(DesktopSettings(phone_access=True, token=token))
+            self.store.save(self._settings_for(new_config, current=self.store.load()))
             self._schedule_locked(new_config)
             return new_config
 
@@ -204,7 +212,7 @@ class DesktopRuntime:
                 token=None,
                 allow_unauthenticated_bind=False,
             )
-            self.store.save(DesktopSettings(phone_access=False, token=None))
+            self.store.save(self._settings_for(new_config, current=self.store.load()))
             self._schedule_locked(new_config)
             return new_config
 
@@ -233,7 +241,7 @@ class DesktopRuntime:
                 )
                 self.app.extensions["stow_config"] = old_config
                 self.config = old_config
-                self.store.save(self._settings_for(old_config))
+                self.store.save(self._settings_for(old_config, current=self.store.load()))
                 try:
                     self._start_server_with_retry(old_config)
                 except OSError:
@@ -292,10 +300,11 @@ class DesktopRuntime:
             thread.join(timeout=5)
 
     @staticmethod
-    def _settings_for(config: Config) -> DesktopSettings:
+    def _settings_for(config: Config, *, current: DesktopSettings | None = None) -> DesktopSettings:
+        existing = current or DesktopSettings()
         if is_loopback(config.host) or not config.token:
-            return DesktopSettings(phone_access=False, token=None)
-        return DesktopSettings(phone_access=True, token=config.token)
+            return replace(existing, phone_access=False, token=None)
+        return replace(existing, phone_access=True, token=config.token)
 
 
 def _log_path(config: Config) -> Path:

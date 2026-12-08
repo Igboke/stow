@@ -6,11 +6,14 @@ Stow is local-first.
 
 - **No accounts, telemetry, analytics, or crash reporting.**
 - **No Stow cloud service.** The app runs on your computer.
-- **No file uploads.** Media is written to the folder you configure.
-- **No cookie upload.** If you choose to use signed-in content, you place a
-  Netscape `cookies.txt` in the data folder yourself. Stow reads it locally, never
-  sends it anywhere except to the site being downloaded (through yt-dlp's normal
-  cookie header), and never returns its contents from the API.
+- **No uploads off this machine.** Media is written to the folder you configure.
+  A cookies file imported in desktop Settings is copied into the local data
+  folder; it never leaves the computer.
+- **Cookies stay local.** If you choose to use signed-in content, you import a
+  Netscape `cookies.txt` in desktop Settings or place it in the data folder.
+  Stow reads it locally, never sends it anywhere except to the site being
+  downloaded (through yt-dlp's normal cookie header), and never returns its
+  contents from the API.
 - **No third-party scripts** in the UI. Fonts are self-hosted.
 - **Logs stay local** in the platform data folder (`stow.log`) and Docker
   `./data`.
@@ -22,7 +25,8 @@ Stow makes network requests only for the work you ask it to do:
 
 - YouTube pages and media through yt-dlp (and whatever hosts yt-dlp needs for
   the requested video).
-- Other public sites through yt-dlp when `STOW_ALLOW_ANY_URL=1` is enabled.
+- Other public sites through yt-dlp when **Other sites** is enabled in desktop
+  Settings or `STOW_ALLOW_ANY_URL=1` is set.
 - Thumbnail images in the browser, when metadata includes them.
 - GitHub and PyPI release metadata when you click **Check for updates**. This is
   on demand only; there is no startup check or background polling.

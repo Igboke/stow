@@ -405,7 +405,7 @@ CREATE TABLE settings (
 - Migrations are numbered SQL files (`migrations/001_init.sql`) applied in a transaction using `PRAGMA user_version`.
 - One connection per thread (`sqlite3.connect(..., check_same_thread=False)` is avoided; use a small connection factory and close per operation, or thread-local connections).
 - Datetimes stored as ISO-8601 UTC strings for portability.
-- `settings` is for server-side preferences only (e.g., `skip_existing`, `cookies_path`); theme stays in `localStorage`.
+- The `settings` table is reserved for future server-side preferences. Local UI preferences (the **Other sites** toggle, phone access, and the phone token) live in a private `desktop.json` in the data directory; theme stays in `localStorage`.
 
 ---
 
@@ -485,12 +485,12 @@ Raw exception text is logged, never shown verbatim (it can contain paths/URLs). 
 - Default allowlist by host: `youtube.com`, `www.youtube.com`, `m.youtube.com`, `music.youtube.com`, `youtu.be`, `youtube-nocookie.com`, `www.youtube-nocookie.com`.
 - Require `http`/`https`; reject credentials, ports other than 80/443, IP literals, `localhost`, `.local`, and private/reserved addresses.
 - Normalize YouTube links to a canonical watch/playlist URL before storing.
-- `STOW_ALLOW_ANY_URL=1` enables generic public URLs for sites supported by
-  yt-dlp. The validator still rejects IP literals, local suffixes, credentials,
-  non-standard ports, and any hostname that resolves to a non-global address.
-  DNS is checked before handing the URL to yt-dlp; this is a best-effort SSRF
-  guard, not a full defense against DNS rebinding. Generic URLs are therefore a
-  trusted-network opt-in, off by default.
+- `STOW_ALLOW_ANY_URL=1` (or the desktop **Other sites** toggle) enables generic
+  public URLs for sites supported by yt-dlp. The validator still rejects IP
+  literals, local suffixes, credentials, non-standard ports, and any hostname
+  that resolves to a non-global address. DNS is checked before handing the URL
+  to yt-dlp; this is a best-effort SSRF guard, not a full defense against DNS
+  rebinding. Generic URLs are therefore a trusted-network opt-in, off by default.
 - Generic URLs are stored as `UrlKind.UNKNOWN`; the engine inspects metadata to
   decide whether the link is a video or a playlist.
 
@@ -542,10 +542,11 @@ Raw exception text is logged, never shown verbatim (it can contain paths/URLs). 
 
 - No `shell=True`, no user-controlled command arguments. yt-dlp is called through its Python API; format selectors are validated.
 - Non-root user in Docker; `no-new-privileges`.
-- No secrets in logs. A cookie file is optional and advanced; Stow copies it to
-  a private per-job snapshot, never logs its contents, and never returns it. yt-dlp
-  writes refreshed cookies into that snapshot only, so the operator's export is
-  never rewritten.
+- No secrets in logs. A cookie file is optional; desktop Settings can import
+  one, but the route is loopback-only, the size is capped, and the file is
+  written `0600`. Stow copies it to a private per-job snapshot, never logs its
+  contents, and never returns it. yt-dlp writes refreshed cookies into that
+  snapshot only, so the operator's export is never rewritten.
 
 ---
 
@@ -561,10 +562,10 @@ Raw exception text is logged, never shown verbatim (it can contain paths/URLs). 
 | `STOW_DATA_DIR` | platform default | SQLite, archives, logs, cookies |
 | `STOW_DOWNLOAD_DIR` | platform default | Finished media |
 | `STOW_FFMPEG` | bundled/`ffmpeg` | ffmpeg binary |
-| `STOW_COOKIES_FILE` | `<data dir>/cookies.txt` | Optional Netscape cookie file for content that needs a signed-in session. The data-folder file is picked up automatically; this variable overrides it. Copied per job; never modified and never returned by the API |
+| `STOW_COOKIES_FILE` | `<data dir>/cookies.txt` | Optional Netscape cookie file for content that needs a signed-in session. The data-folder file is picked up automatically; this variable overrides it and makes the desktop import read-only (`managed: false`). Copied per job; never modified and never returned by the API |
 | `STOW_MAX_JOBS` | `1` | Concurrent worker jobs |
 | `STOW_WORKER` | `1` | Set `0` to disable the worker (tests/tools) |
-| `STOW_ALLOW_ANY_URL` | `0` | Accept public URLs for other yt-dlp sites; still blocks private/local targets |
+| `STOW_ALLOW_ANY_URL` | `0` | Accept public URLs for other yt-dlp sites; still blocks private/local targets. A saved desktop Settings choice overrides it on later starts |
 | `STOW_LOG_LEVEL` | `INFO` | Logging |
 | `STOW_FAKE` | `0` | Use the fake downloader (tests/demo) |
 | `STOW_FAKE_DELAY` | `0` | Seconds between fake progress ticks; for UI tests/demos |
@@ -578,9 +579,11 @@ Platform defaults:
 | Windows | `%LOCALAPPDATA%\Stow` | `%USERPROFILE%\Downloads\Stow` |
 | Docker | `/data` | `/downloads` |
 
-A Netscape `cookies.txt` dropped in the data directory is used automatically;
-`STOW_COOKIES_FILE` overrides the location. A configured path that does not
-exist logs a warning and is ignored so the app still starts.
+A Netscape `cookies.txt` dropped in the data directory is used automatically,
+including a file imported later through desktop Settings; `STOW_COOKIES_FILE`
+overrides the location. A configured path that does not exist logs a warning and
+is ignored so the app still starts. The default path is checked per job, so an
+import needs no restart.
 
 ---
 
@@ -614,7 +617,7 @@ exist logs a warning and is ignored so the app still starts.
 - **Multiple workers:** `claim_next()` is atomic; increasing `STOW_MAX_JOBS` is safe once disk/bandwidth limits are enforced.
 - **Separate worker process:** the service/repository boundary allows moving the worker out without changing the web layer.
 - **Other frontends:** the JSON API is stable; a static Next.js export or mobile wrapper can be added later.
-- **Other sites:** `STOW_ALLOW_ANY_URL` enables the generic URL path; a curated per-site allowlist could later replace or supplement it without changing the worker.
+- **Other sites:** the desktop **Other sites** toggle and `STOW_ALLOW_ANY_URL` enable the generic URL path; a curated per-site allowlist could later replace or supplement it without changing the worker.
 - **Cookies/PO tokens:** the adapter is the only place that changes; the job schema does not need to know.
 
 ---
